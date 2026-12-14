@@ -161,7 +161,6 @@ export function GoalDialog({ open, onOpenChange, editingGoal, onSuccess }: GoalD
                   <DatePicker
                     date={field.value ?? undefined}
                     setDate={(date) => field.onChange(date ?? null)}
-                    placeholder="Selecione uma data"
                   />
                 </FormControl>
                 <FormMessage />

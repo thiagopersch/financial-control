@@ -1,7 +1,13 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth/session';
-import prisma from '@/lib/prisma';
+import { getTotalsByDimension, getTotalsByType, mergeByName } from '@/lib/queries/analytics';
 import { startOfMonth, endOfMonth, subMonths, startOfYear, endOfYear, subYears } from 'date-fns';
+
+const DIMENSIONS = {
+  category: { dimension: 'category', emptyName: 'Sem categoria' },
+  account: { dimension: 'account', emptyName: 'Sem conta' },
+  cost_center: { dimension: 'costCenter', emptyName: 'Sem centro' },
+} as const;
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,48 +42,13 @@ export async function GET(request: NextRequest) {
       previousEnd = endOfMonth(subMonths(now, 1));
     }
 
-    const [currentTransactions, previousTransactions] = await Promise.all([
-      prisma.transaction.findMany({
-        where: {
-          workspaceId: session.user.workspaceId,
-          date: { gte: currentStart, lte: currentEnd },
-        },
-        select: {
-          type: true,
-          amount: true,
-          category: { select: { name: true } },
-          account: { select: { name: true } },
-          costCenter: { select: { name: true } },
-        },
-      }),
-      prisma.transaction.findMany({
-        where: {
-          workspaceId: session.user.workspaceId,
-          date: { gte: previousStart, lte: previousEnd },
-        },
-        select: {
-          type: true,
-          amount: true,
-          category: { select: { name: true } },
-          account: { select: { name: true } },
-          costCenter: { select: { name: true } },
-        },
-      }),
+    const workspaceId = session.user.workspaceId;
+    const current = { start: currentStart, end: currentEnd };
+    const previous = { start: previousStart, end: previousEnd };
+    const [currentTotals, previousTotals] = await Promise.all([
+      getTotalsByType(workspaceId, current),
+      getTotalsByType(workspaceId, previous),
     ]);
-
-    const calculateTotals = (transactions: typeof currentTransactions) => {
-      return transactions.reduce(
-        (acc, t) => {
-          if (t.type === 'INCOME') acc.income += Number(t.amount);
-          else if (t.type === 'EXPENSE') acc.expense += Number(t.amount);
-          return acc;
-        },
-        { income: 0, expense: 0 },
-      );
-    };
-
-    const currentTotals = calculateTotals(currentTransactions);
-    const previousTotals = calculateTotals(previousTransactions);
 
     const incomeChange =
       previousTotals.income > 0
@@ -118,60 +89,23 @@ export async function GET(request: NextRequest) {
           previous: previousTotals.income - previousTotals.expense,
         },
       ];
-    } else if (type === 'category') {
-      const currentExpense = currentTransactions.filter((t) => t.type === 'EXPENSE');
-      const previousExpense = previousTransactions.filter((t) => t.type === 'EXPENSE');
-      const categories = [
-        ...new Set([
-          ...currentExpense.map((t) => t.category.name),
-          ...previousExpense.map((t) => t.category.name),
-        ]),
-      ];
-      chartData = categories.map((cat) => {
-        const currentCatTotal = currentExpense
-          .filter((t) => t.category.name === cat)
-          .reduce((sum, t) => sum + Number(t.amount), 0);
-        const previousCatTotal = previousExpense
-          .filter((t) => t.category.name === cat)
-          .reduce((sum, t) => sum + Number(t.amount), 0);
-        return { label: cat, current: currentCatTotal, previous: previousCatTotal };
-      });
-    } else if (type === 'account') {
-      const currentExpense = currentTransactions.filter((t) => t.type === 'EXPENSE');
-      const previousExpense = previousTransactions.filter((t) => t.type === 'EXPENSE');
-      const accounts = [
-        ...new Set([
-          ...currentExpense.map((t) => t.account?.name || 'Sem conta'),
-          ...previousExpense.map((t) => t.account?.name || 'Sem conta'),
-        ]),
-      ];
-      chartData = accounts.map((acc) => {
-        const currentAccTotal = currentExpense
-          .filter((t) => (t.account?.name || 'Sem conta') === acc)
-          .reduce((sum, t) => sum + Number(t.amount), 0);
-        const previousAccTotal = previousExpense
-          .filter((t) => (t.account?.name || 'Sem conta') === acc)
-          .reduce((sum, t) => sum + Number(t.amount), 0);
-        return { label: acc, current: currentAccTotal, previous: previousAccTotal };
-      });
-    } else if (type === 'cost_center') {
-      const currentExpense = currentTransactions.filter((t) => t.type === 'EXPENSE');
-      const previousExpense = previousTransactions.filter((t) => t.type === 'EXPENSE');
-      const centers = [
-        ...new Set([
-          ...currentExpense.map((t) => t.costCenter?.name || 'Sem centro'),
-          ...previousExpense.map((t) => t.costCenter?.name || 'Sem centro'),
-        ]),
-      ];
-      chartData = centers.map((cc) => {
-        const currentCcTotal = currentExpense
-          .filter((t) => (t.costCenter?.name || 'Sem centro') === cc)
-          .reduce((sum, t) => sum + Number(t.amount), 0);
-        const previousCcTotal = previousExpense
-          .filter((t) => (t.costCenter?.name || 'Sem centro') === cc)
-          .reduce((sum, t) => sum + Number(t.amount), 0);
-        return { label: cc, current: currentCcTotal, previous: previousCcTotal };
-      });
+    } else if (type in DIMENSIONS) {
+      const { dimension, emptyName } = DIMENSIONS[type as keyof typeof DIMENSIONS];
+      const [currentExpense, previousExpense] = (
+        await Promise.all(
+          [current, previous].map((range) =>
+            getTotalsByDimension(workspaceId, range, 'EXPENSE', dimension, emptyName),
+          ),
+        )
+      ).map((totals) => new Map(mergeByName(totals).map((t) => [t.name, t.value])));
+
+      chartData = [...new Set([...currentExpense.keys(), ...previousExpense.keys()])].map(
+        (label) => ({
+          label,
+          current: currentExpense.get(label) ?? 0,
+          previous: previousExpense.get(label) ?? 0,
+        }),
+      );
     }
 
     return NextResponse.json({

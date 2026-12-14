@@ -1,9 +1,13 @@
 import { getSession } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
+import { TRANSACTION_SORT } from '@/lib/constants/sortable-columns';
+import { listOrderBy, parseSort } from '@/lib/utils/sort';
+import { planDefaultPage } from '@/lib/utils/transaction-page';
+import { totalsFromGroups } from '@/lib/utils/transaction-totals';
 import { competenceRangeFromPeriodParams } from '@/lib/utils/competence';
 import { PAID_BY_NONE, parseMultiParam, toInFilter } from '@/lib/utils/filter-params';
 import { Prisma, TransactionStatus, TransactionType } from '@prisma/client';
-import { endOfDay, isValid, parse } from 'date-fns';
+import { endOfDay, isValid, parse, startOfDay } from 'date-fns';
 import * as z from 'zod';
 
 const STATUS_SEARCH_TERMS: Record<string, TransactionStatus> = {
@@ -113,6 +117,120 @@ export function buildTransactionWhere(
 
   if (and.length > 0) where.AND = and;
   return where;
+}
+
+const PAGE_INCLUDE = {
+  category: true,
+  supplier: true,
+  account: true,
+  paidBy: { select: { id: true, name: true, email: true } },
+} satisfies Prisma.TransactionInclude;
+
+/** Ordem dentro de cada trecho da ordem padrão (ver `compareTransactionsDefault`). */
+const DEFAULT_ORDER: Prisma.TransactionOrderByWithRelationInput[] = [
+  { amount: 'desc' },
+  { dueDate: { sort: 'asc', nulls: 'last' } },
+  { date: 'asc' },
+  { competence: 'desc' },
+  { id: 'asc' },
+];
+
+type Direction = Prisma.SortOrder;
+
+const SORT_COLUMNS: Partial<
+  Record<string, (direction: Direction) => Prisma.TransactionOrderByWithRelationInput>
+> = {
+  name: (direction) => ({ description: direction }),
+  'category.name': (direction) => ({ category: { name: direction } }),
+  'account.name': (direction) => ({ account: { name: direction } }),
+  'supplier.name': (direction) => ({ supplier: { name: direction } }),
+};
+
+/**
+ * Página e totais da listagem calculados no banco: um `groupBy` para contagem e
+ * somas, um `aggregate` para o vencido e a busca só das linhas em tela.
+ */
+export async function getTransactionsPage(
+  where: Prisma.TransactionWhereInput,
+  { page, pageSize, sort }: { page: number; pageSize: number; sort?: string },
+) {
+  const today = startOfDay(new Date());
+  const [grouped, overdue] = await Promise.all([
+    prisma.transaction.groupBy({
+      by: ['type', 'status'],
+      where,
+      _count: { _all: true },
+      _sum: { amount: true },
+    }),
+    // Mesma regra de `getTransactionSituation` para "vencida".
+    prisma.transaction.aggregate({
+      where: {
+        AND: [
+          where,
+          {
+            type: TransactionType.EXPENSE,
+            OR: [
+              { status: TransactionStatus.OVERDUE },
+              { status: TransactionStatus.PENDING, dueDate: { lt: today } },
+              { status: TransactionStatus.PENDING, dueDate: null, date: { lt: today } },
+            ],
+          },
+        ],
+      },
+      _count: { _all: true },
+      _sum: { amount: true },
+    }),
+  ]);
+
+  const groups = grouped.map((group) => ({
+    type: group.type,
+    status: group.status,
+    count: group._count._all,
+    amount: Number(group._sum.amount ?? 0),
+  }));
+  const totals = totalsFromGroups(groups, {
+    count: overdue._count._all,
+    amount: Number(overdue._sum.amount ?? 0),
+  });
+  const skip = (page - 1) * pageSize;
+  const chosen = parseSort(sort, TRANSACTION_SORT);
+
+  const rows = chosen
+    ? await prisma.transaction.findMany({
+        where,
+        include: PAGE_INCLUDE,
+        orderBy: listOrderBy<Prisma.TransactionOrderByWithRelationInput>(chosen, {}, SORT_COLUMNS),
+        skip,
+        take: pageSize,
+      })
+    : // No máximo seis trechos (pago/não pago × tipo), quase sempre um ou dois.
+      (
+        await Promise.all(
+          planDefaultPage(groups, skip, pageSize).map((segment) =>
+            prisma.transaction.findMany({
+              where: {
+                AND: [
+                  where,
+                  {
+                    type: segment.type,
+                    status: segment.paid ? TransactionStatus.PAID : { not: TransactionStatus.PAID },
+                  },
+                ],
+              },
+              include: PAGE_INCLUDE,
+              orderBy: DEFAULT_ORDER,
+              skip: segment.skip,
+              take: segment.take,
+            }),
+          ),
+        )
+      ).flat();
+
+  return {
+    transactions: rows.map((row) => ({ ...row, amount: Number(row.amount) })),
+    totalCount: totals.count,
+    totals,
+  };
 }
 
 export type DebtTransactionDTO = {

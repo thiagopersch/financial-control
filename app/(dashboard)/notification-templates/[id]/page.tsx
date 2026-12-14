@@ -2,7 +2,7 @@ import { getSession } from '@/lib/auth/session';
 import { hasPermission } from '@/lib/permissions/has-permission';
 import { getNotificationTemplate } from '@/lib/queries/notification-templates';
 import { notFound, redirect } from 'next/navigation';
-import { TemplateBuilder } from '@/components/notification-templates/builder/template-builder';
+import { TemplateBuilder } from '@/components/notification-templates/builder/template-builder-lazy';
 
 export default async function EditNotificationTemplatePage({
   params,

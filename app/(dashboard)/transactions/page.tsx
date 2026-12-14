@@ -9,11 +9,9 @@ import { getCostCenters } from '@/lib/queries/cost-centers';
 import { getAccountsWithBalance } from '@/lib/queries/accounts';
 import { getCreditCards } from '@/lib/queries/credit-cards';
 import { getPaymentMethods } from '@/lib/queries/payment-methods';
-import { buildTransactionWhere } from '@/lib/queries/transactions';
+import { buildTransactionWhere, getTransactionsPage } from '@/lib/queries/transactions';
 import { getWorkspaceUsers } from '@/lib/queries/users';
 import { parsePageSize } from '@/lib/constants/pagination';
-import { compareTransactionsDefault } from '@/lib/utils/transaction-order';
-import { summarizeTransactions } from '@/lib/utils/transaction-totals';
 
 export default async function TransactionsPage({
   searchParams: searchParamsPromise,
@@ -30,6 +28,7 @@ export default async function TransactionsPage({
     q?: string;
     paidBy?: string;
     page?: string;
+    sort?: string;
     pageSize?: string;
   }>;
 }) {
@@ -47,12 +46,9 @@ export default async function TransactionsPage({
   const pageSize = parsePageSize(searchParams.pageSize);
   const page = Math.max(1, parseInt(searchParams.page || '1', 10) || 1);
 
-  // Tudo em paralelo. A ordenação padrão (pagas por último, tipo, valor,
-  // vencimento…) não é expressável em `orderBy`, então buscamos só as colunas de
-  // ordenação/totais de todas as linhas filtradas e os detalhes (com relações)
-  // apenas da página atual — antes eram todas as linhas com 4 relações.
+  // Tudo em paralelo. Totais consideram todas as transações filtradas, não só a página.
   const [
-    sortKeys,
+    { transactions, totalCount, totals },
     transactionCounts,
     categories,
     suppliers,
@@ -62,18 +58,7 @@ export default async function TransactionsPage({
     creditCards,
     users,
   ] = await Promise.all([
-    prisma.transaction.findMany({
-      where,
-      select: {
-        id: true,
-        type: true,
-        status: true,
-        amount: true,
-        date: true,
-        dueDate: true,
-        competence: true,
-      },
-    }),
+    getTransactionsPage(where, { page, pageSize, sort: searchParams.sort }),
     getTransactionCountsByYear(),
     cachedForWorkspace(workspaceId, 'categories', ['tx-page-categories'], 300, () =>
       prisma.category.findMany({ where: { workspaceId }, orderBy: { name: 'asc' } }),
@@ -87,33 +72,6 @@ export default async function TransactionsPage({
     getCreditCards(),
     getWorkspaceUsers(),
   ]);
-
-  const sortedKeys = [...sortKeys].sort(compareTransactionsDefault);
-  const totalCount = sortedKeys.length;
-  // Totais de todas as transações filtradas (não só da página atual).
-  const totals = summarizeTransactions(sortedKeys);
-
-  const pageIds = sortedKeys.slice((page - 1) * pageSize, page * pageSize).map((t) => t.id);
-  const pageRows = pageIds.length
-    ? await prisma.transaction.findMany({
-        where: { id: { in: pageIds }, workspaceId },
-        include: {
-          category: true,
-          supplier: true,
-          account: true,
-          paidBy: { select: { id: true, name: true, email: true } },
-        },
-      })
-    : [];
-  const rowById = new Map(pageRows.map((row) => [row.id, row]));
-
-  const transactions = pageIds
-    .map((id) => rowById.get(id))
-    .filter((row): row is NonNullable<typeof row> => !!row)
-    .map((transaction) => ({
-      ...transaction,
-      amount: Number(transaction.amount),
-    }));
 
   // Mesmas contas do saldo (evita buscar as contas duas vezes).
   const formattedAccounts = accountsWithBalance.map(({ balance: _balance, ...account }) => account);

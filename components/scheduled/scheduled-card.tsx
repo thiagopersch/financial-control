@@ -15,7 +15,6 @@ import type { ScheduledTransaction } from '@/lib/queries/scheduled';
 import { cn } from '@/lib/utils';
 import { format, isBefore, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { motion } from 'framer-motion';
 import {
   Building2,
   CalendarCheck,
@@ -121,11 +120,9 @@ export function ScheduledCard({
   const empty = <span className="text-muted-foreground font-normal">—</span>;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, delay: Math.min(index, 8) * 0.03 }}
-      className="h-full"
+    <div
+      className="animate-in fade-in slide-in-from-bottom-2 fill-mode-both h-full duration-200 motion-reduce:animate-none"
+      style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
     >
       <Card className={cn('hover-elevate h-full gap-4', !item.isActive && 'opacity-70')}>
         <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
@@ -258,6 +255,6 @@ export function ScheduledCard({
           </dl>
         </CardContent>
       </Card>
-    </motion.div>
+    </div>
   );
 }

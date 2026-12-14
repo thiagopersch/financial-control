@@ -1,30 +1,21 @@
 'use client';
 
-import InputBase from '@mui/material/InputBase';
+import { FieldInput, type InputProps } from '@/components/ui/input';
 import * as React from 'react';
-import { inputSx, splitInputProps } from '@/components/ui/input';
 
 export type TextareaProps = Omit<React.ComponentProps<'textarea'>, 'ref' | 'color'>;
 
-/** Área de texto multilinha (MUI `InputBase multiline`). */
+/** Área de texto multilinha, com o mesmo visual e label flutuante do `Input`. */
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
-  { className, style, rows, 'aria-invalid': ariaInvalid, disabled, readOnly, ...props },
+  { rows, ...props },
   ref,
 ) {
-  const { base, native } = splitInputProps(props);
   return (
-    <InputBase
-      {...(base as object)}
+    <FieldInput
+      ref={ref as unknown as React.Ref<HTMLInputElement>}
+      {...(props as unknown as InputProps)}
       multiline
       minRows={rows ?? 3}
-      className={className}
-      style={style}
-      disabled={disabled}
-      readOnly={readOnly}
-      error={ariaInvalid === true || ariaInvalid === 'true'}
-      inputRef={ref}
-      sx={{ ...inputSx, py: 1, alignItems: 'flex-start' }}
-      inputProps={{ 'data-slot': 'textarea', 'aria-invalid': ariaInvalid, ...native }}
     />
   );
 });

@@ -58,6 +58,7 @@ export function CreditCardsList({
     requestDelete: handleDelete,
     confirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deleteCreditCard, {
     successMessage: 'Cartão excluído com sucesso',
     errorMessage: 'Erro ao excluir cartão',
@@ -131,75 +132,77 @@ export function CreditCardsList({
       />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {paginatedCreditCards.map((card) => (
-          <Card
-            key={card.id}
-            className="hover-elevate cursor-pointer overflow-hidden rounded-tl-2xl rounded-bl-2xl border-l-4 transition-all ease-in-out hover:border-l-8"
-            style={{ borderLeftColor: card.color || '#6366f1' }}
-            onClick={() => openEdit(card)}
-          >
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <div className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5" style={{ color: card.color || '#6366f1' }} />
-                <CardTitle className="text-base font-semibold">{card.account.name}</CardTitle>
-              </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenuItem onClick={() => setUsageCard(card)}>
-                    <Eye className="mr-2 h-4 w-4" />
-                    Ver consumo do cartão
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => openEdit(card)}>
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Editar
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => handleDelete(card.id)}
-                    className="text-destructive"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Excluir
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground text-sm">Limite disponível</span>
-                  <span className="font-semibold">
-                    R$ {card.availableLimit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </span>
+        {paginatedCreditCards
+          .filter((card) => !isRemoved(card.id))
+          .map((card) => (
+            <Card
+              key={card.id}
+              className="hover-elevate cursor-pointer overflow-hidden rounded-tl-2xl rounded-bl-2xl border-l-4 transition-all ease-in-out hover:border-l-8"
+              style={{ borderLeftColor: card.color || '#6366f1' }}
+              onClick={() => openEdit(card)}
+            >
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-5 w-5" style={{ color: card.color || '#6366f1' }} />
+                  <CardTitle className="text-base font-semibold">{card.account.name}</CardTitle>
                 </div>
-                <Progress value={card.usagePercentage} className="h-2" />
-                <div className="text-muted-foreground flex items-center justify-between text-xs">
-                  <span>
-                    Usado: R${' '}
-                    {card.usedAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </span>
-                  <span>
-                    Total: R$ {card.limit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenuItem onClick={() => setUsageCard(card)}>
+                      <Eye className="mr-2 h-4 w-4" />
+                      Ver consumo do cartão
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openEdit(card)}>
+                      <Pencil className="mr-2 h-4 w-4" />
+                      Editar
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => handleDelete(card.id)}
+                      className="text-destructive"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Excluir
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground text-sm">Limite disponível</span>
+                    <span className="font-semibold">
+                      R$ {card.availableLimit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <Progress value={card.usagePercentage} className="h-2" />
+                  <div className="text-muted-foreground flex items-center justify-between text-xs">
+                    <span>
+                      Usado: R${' '}
+                      {card.usedAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </span>
+                    <span>
+                      Total: R$ {card.limit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 text-xs">
+                    <span className="text-muted-foreground">Fechamento: dia {card.closingDay}</span>
+                    <span className="text-muted-foreground">Vencimento: dia {card.dueDay}</span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between pt-2 text-xs">
-                  <span className="text-muted-foreground">Fechamento: dia {card.closingDay}</span>
-                  <span className="text-muted-foreground">Vencimento: dia {card.dueDay}</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          ))}
 
         {paginatedCreditCards.length === 0 && (
           <div className="bg-muted/30 col-span-full flex flex-col items-center justify-center rounded-xl border-2 border-dashed py-12">

@@ -338,7 +338,7 @@ export function InstallmentEditDialog({
                 <FormItem>
                   <FormLabel required>Data de vencimento</FormLabel>
                   <FormControl>
-                    <DatePicker date={field.value} setDate={field.onChange} placeholder="Data" />
+                    <DatePicker date={field.value} setDate={field.onChange} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

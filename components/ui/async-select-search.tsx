@@ -1,10 +1,10 @@
 'use client';
 
-import { inputSx } from '@/components/ui/input';
+import { AutocompleteInput } from '@/components/ui/autocomplete-input';
+import { useFloatingField } from '@/components/ui/field-label-context';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import Autocomplete from '@mui/material/Autocomplete';
 import CircularProgress from '@mui/material/CircularProgress';
-import InputBase from '@mui/material/InputBase';
 import { ChevronDownIcon } from 'lucide-react';
 import * as React from 'react';
 
@@ -36,13 +36,14 @@ export function AsyncSelectSearch({
   value,
   onValueChange,
   fetchOptions,
-  placeholder = 'Selecione...',
+  placeholder,
   emptyText = 'Nenhum resultado encontrado.',
   loadingText = 'Buscando...',
   debounceMs = 300,
   className,
   disabled,
 }: AsyncSelectSearchProps) {
+  const floating = useFloatingField();
   const [inputValue, setInputValue] = React.useState('');
   const [selectedLabel, setSelectedLabel] = React.useState<string | null>(null);
   // Resultado da última busca concluída; enquanto a consulta atual não volta, está carregando.
@@ -105,21 +106,12 @@ export function AsyncSelectSearch({
       size="small"
       popupIcon={<ChevronDownIcon size={16} />}
       renderInput={(params) => (
-        <InputBase
-          ref={params.slotProps.input.ref}
-          onMouseDown={params.slotProps.input.onMouseDown}
-          inputProps={params.slotProps.htmlInput}
-          placeholder={placeholder}
-          disabled={params.disabled}
-          fullWidth
+        <AutocompleteInput
+          params={params}
+          placeholder={placeholder ?? (floating ? undefined : 'Selecione...')}
           endAdornment={
-            <>
-              {isLoading ? <CircularProgress color="inherit" size={14} sx={{ mr: 1 }} /> : null}
-              {params.slotProps.input.endAdornment}
-            </>
+            isLoading ? <CircularProgress color="inherit" size={14} sx={{ mr: 1 }} /> : null
           }
-          className={params.slotProps.input.className}
-          sx={{ ...inputSx, pr: '56px !important' }}
         />
       )}
     />

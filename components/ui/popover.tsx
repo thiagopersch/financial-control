@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldLabelProvider } from '@/components/ui/field-label-context';
 import { Slot, useControllableOpen } from '@/components/ui/slot';
 import Box from '@mui/material/Box';
 import MuiPopover from '@mui/material/Popover';
@@ -139,7 +140,7 @@ export function PopoverContent({
         } as never,
       }}
     >
-      {children}
+      <FieldLabelProvider value={null}>{children}</FieldLabelProvider>
     </MuiPopover>
   );
 }

@@ -1,5 +1,11 @@
 'use client';
 
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { useServerTable } from '@/hooks/use-server-table';
+import { useUrlFilters } from '@/hooks/use-url-filters';
+import { PAYMENT_METHOD_SORT } from '@/lib/constants/sortable-columns';
+import { Plus } from 'lucide-react';
+import { PaymentMethodsFilters } from './payment-methods-filters';
 import { ActionsDataTable } from '@/components/ui/actions-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,11 +17,8 @@ import { deletePaymentMethod } from '@/lib/actions/payment-methods';
 import type { AccountDTO } from '@/lib/queries/accounts';
 import type { PaymentMethodDTO } from '@/lib/queries/payment-methods';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowUpDown, Wallet } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { Wallet } from 'lucide-react';
 import { PaymentMethodsForm } from './payment-methods-form';
-import { PaymentMethodsHeader } from './payment-methods-header';
 
 interface PaymentMethodsListProps {
   paymentMethods: PaymentMethodDTO[];
@@ -34,9 +37,8 @@ export function PaymentMethodsList({
   pageSize,
   onRefresh,
 }: PaymentMethodsListProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
+  const filters = useUrlFilters();
+  const table = useServerTable({ page, pageSize, totalCount, sortable: PAYMENT_METHOD_SORT });
 
   const {
     selected: selectedPaymentMethod,
@@ -51,31 +53,17 @@ export function PaymentMethodsList({
     requestDelete: handleDelete,
     confirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deletePaymentMethod, {
     successMessage: 'Meio de pagamento excluído com sucesso',
     errorMessage: 'Erro ao excluir meio de pagamento',
     onSuccess: onRefresh,
   });
 
-  const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set(key, value);
-    router.push(`${window.location.pathname}?${params.toString()}`);
-  };
-
   const columns: ColumnDef<PaymentMethodDTO>[] = [
     {
       accessorKey: 'name',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          Nome
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      header: 'Nome',
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
           <span
@@ -87,7 +75,8 @@ export function PaymentMethodsList({
       ),
     },
     {
-      accessorKey: 'accounts',
+      id: 'accounts',
+      accessorFn: (row) => row.accounts.map((account) => account.name).join(', '),
       header: 'Contas vinculadas',
       cell: ({ row }) =>
         row.original.accounts.length > 0 ? (
@@ -115,9 +104,12 @@ export function PaymentMethodsList({
 
   return (
     <div className="flex flex-col gap-4">
-      <PaymentMethodsHeader onCreate={openCreate} paginationSlotRef={setPaginationSlot} />
+      <ListPageHeader
+        title="Meios de Pagamento"
+        description="Gerencie os meios de pagamento e vincule uma ou mais contas a cada um."
+      />
 
-      {totalCount === 0 ? (
+      {totalCount === 0 && !filters.hasActiveFilters && !filters.searchParams.get('q') ? (
         <div className="bg-muted/30 flex flex-col items-center justify-center rounded-xl border-2 border-dashed py-12">
           <div className="bg-background mb-4 rounded-full p-4">
             <Wallet className="text-muted-foreground h-8 w-8" />
@@ -130,22 +122,25 @@ export function PaymentMethodsList({
         </div>
       ) : (
         <DataTable
+          {...table}
           columns={columns}
-          data={paymentMethods}
+          data={paymentMethods.filter((item) => !isRemoved(item.id))}
           emptyMessage="Nenhum meio de pagamento encontrado."
-          manualPagination={{
-            page,
-            pageSize,
-            totalCount,
-            onPageChange: (p) => updateParam('page', String(p)),
-            onPageSizeChange: (size) => {
-              const params = new URLSearchParams(searchParams);
-              params.set('pageSize', String(size));
-              params.set('page', '1');
-              router.push(`${window.location.pathname}?${params.toString()}`);
-            },
-          }}
-          paginationSlot={paginationSlot}
+          search={{ searchParams: filters.searchParams, onSearch: filters.handleSearch }}
+          hasActiveFilters={filters.hasActiveFilters}
+          filterPanel={
+            <PaymentMethodsFilters
+              searchParams={filters.searchParams}
+              applyFilters={filters.applyFilters}
+              handleClearFilters={filters.handleClearFilters}
+            />
+          }
+          toolbarActions={
+            <Button type="button" onClick={openCreate}>
+              <Plus />
+              Novo Meio de Pagamento
+            </Button>
+          }
         />
       )}
 

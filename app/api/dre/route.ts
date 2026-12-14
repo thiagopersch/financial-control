@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth/session';
-import prisma from '@/lib/prisma';
+import { getMonthlyTotals, getTotalsByDimension, mergeByName } from '@/lib/queries/analytics';
 import { startOfMonth, endOfMonth, subMonths, eachMonthOfInterval, format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -19,30 +19,22 @@ export async function GET(request: NextRequest) {
     const startDate = startOfMonth(subMonths(now, months - 1));
     const endDate = endOfMonth(now);
 
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        workspaceId: session.user.workspaceId,
-        date: { gte: startDate, lte: endDate },
-      },
-      select: { type: true, amount: true, date: true, category: { select: { name: true } } },
-    });
+    const workspaceId = session.user.workspaceId;
+    const [monthly, categories] = await Promise.all([
+      getMonthlyTotals(workspaceId, { start: startDate, end: endDate }),
+      getTotalsByDimension(
+        workspaceId,
+        { start: startOfMonth(now), end: endDate },
+        'EXPENSE',
+        'category',
+        'Sem categoria',
+      ),
+    ]);
 
-    const monthsInterval = eachMonthOfInterval({ start: startDate, end: endDate });
-
-    const chartData = monthsInterval.map((month) => {
-      const monthStart = startOfMonth(month);
-      const monthEnd = endOfMonth(month);
-      const monthTransactions = transactions.filter(
-        (t) => new Date(t.date) >= monthStart && new Date(t.date) <= monthEnd,
-      );
-
-      const revenue = monthTransactions
-        .filter((t) => t.type === 'INCOME')
-        .reduce((sum, t) => sum + Number(t.amount), 0);
-
-      const expense = monthTransactions
-        .filter((t) => t.type === 'EXPENSE')
-        .reduce((sum, t) => sum + Number(t.amount), 0);
+    const chartData = eachMonthOfInterval({ start: startDate, end: endDate }).map((month) => {
+      const key = format(month, 'yyyy-MM');
+      const revenue = monthly(key, 'INCOME');
+      const expense = monthly(key, 'EXPENSE');
 
       return {
         period: format(month, 'MMM/yy', { locale: ptBR }),
@@ -55,33 +47,13 @@ export async function GET(request: NextRequest) {
     const totalRevenue = chartData.reduce((sum, d) => sum + d.revenue, 0);
     const totalExpense = chartData.reduce((sum, d) => sum + d.expense, 0);
 
-    const currentMonthTransactions = transactions.filter((t) => {
-      const date = new Date(t.date);
-      return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
-    });
-
-    const expensesByCategory = currentMonthTransactions
-      .filter((t) => t.type === 'EXPENSE')
-      .reduce(
-        (acc, t) => {
-          const cat = t.category.name;
-          if (!acc[cat]) {
-            acc[cat] = 0;
-          }
-          acc[cat] += Number(t.amount);
-          return acc;
-        },
-        {} as Record<string, number>,
-      );
-
-    const totalCurrentExpense = Object.values(expensesByCategory).reduce((sum, v) => sum + v, 0);
-    const expensesByCategoryArray = Object.entries(expensesByCategory)
-      .map(([category, amount]) => ({
-        category,
-        amount,
-        percentage: totalCurrentExpense > 0 ? (amount / totalCurrentExpense) * 100 : 0,
-      }))
-      .sort((a, b) => b.amount - a.amount);
+    const expenses = mergeByName(categories);
+    const totalCurrentExpense = expenses.reduce((sum, c) => sum + c.value, 0);
+    const expensesByCategoryArray = expenses.map(({ name, value }) => ({
+      category: name,
+      amount: value,
+      percentage: totalCurrentExpense > 0 ? (value / totalCurrentExpense) * 100 : 0,
+    }));
 
     return NextResponse.json({
       summary: {

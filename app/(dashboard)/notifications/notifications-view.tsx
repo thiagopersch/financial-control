@@ -78,6 +78,7 @@ export function NotificationsView() {
     {
       accessorKey: 'isRead',
       header: 'Status',
+      meta: { exportValue: (n) => (n.isRead ? 'Lida' : 'Não lida') },
       cell: ({ row }) =>
         row.original.isRead ? (
           <Badge variant="secondary">Lida</Badge>
@@ -88,6 +89,7 @@ export function NotificationsView() {
     {
       accessorKey: 'createdAt',
       header: 'Data',
+      meta: { exportValue: (n) => new Date(n.createdAt).toLocaleString('pt-BR') },
       cell: ({ row }) => (
         <span className="text-muted-foreground text-sm whitespace-nowrap">
           {formatDistanceToNow(new Date(row.original.createdAt), {

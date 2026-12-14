@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth/session';
-import prisma from '@/lib/prisma';
+import { getTotalsByDimension, getTotalsByType } from '@/lib/queries/analytics';
 import { startOfMonth, endOfMonth, subMonths } from 'date-fns';
 
 export async function GET() {
@@ -16,49 +16,18 @@ export async function GET() {
     const previousMonthStart = startOfMonth(subMonths(now, 1));
     const previousMonthEnd = endOfMonth(subMonths(now, 1));
 
-    const [currentMonthTransactions, previousMonthTransactions] = await Promise.all([
-      prisma.transaction.findMany({
-        where: {
-          workspaceId: session.user.workspaceId,
-          date: { gte: currentMonthStart, lte: currentMonthEnd },
-        },
-        select: {
-          type: true,
-          amount: true,
-          categoryId: true,
-          category: { select: { name: true, color: true } },
-        },
-      }),
-      prisma.transaction.findMany({
-        where: {
-          workspaceId: session.user.workspaceId,
-          date: { gte: previousMonthStart, lte: previousMonthEnd },
-        },
-        select: {
-          type: true,
-          amount: true,
-          categoryId: true,
-          category: { select: { name: true, color: true } },
-        },
-      }),
+    const workspaceId = session.user.workspaceId;
+    const current = { start: currentMonthStart, end: currentMonthEnd };
+    const previous = { start: previousMonthStart, end: previousMonthEnd };
+    const byCategory = (range: typeof current) =>
+      getTotalsByDimension(workspaceId, range, 'EXPENSE', 'category', 'Sem categoria');
+
+    const [currentTotals, previousTotals, currentExpenses, previousExpenses] = await Promise.all([
+      getTotalsByType(workspaceId, current),
+      getTotalsByType(workspaceId, previous),
+      byCategory(current),
+      byCategory(previous),
     ]);
-
-    const calculateTotals = (transactions: typeof currentMonthTransactions) => {
-      return transactions.reduce(
-        (acc, t) => {
-          if (t.type === 'INCOME') {
-            acc.income += Number(t.amount);
-          } else if (t.type === 'EXPENSE') {
-            acc.expense += Number(t.amount);
-          }
-          return acc;
-        },
-        { income: 0, expense: 0 },
-      );
-    };
-
-    const currentTotals = calculateTotals(currentMonthTransactions);
-    const previousTotals = calculateTotals(previousMonthTransactions);
 
     const summary = {
       totalIncome: currentTotals.income,
@@ -69,66 +38,31 @@ export async function GET() {
       previousNetResult: previousTotals.income - previousTotals.expense,
     };
 
-    const categoryExpenses = currentMonthTransactions
-      .filter((t) => t.type === 'EXPENSE')
-      .reduce(
-        (acc, t) => {
-          const catId = t.categoryId;
-          if (!acc[catId]) {
-            acc[catId] = { category: t.category.name, color: t.category.color, amount: 0 };
-          }
-          acc[catId].amount += Number(t.amount);
-          return acc;
-        },
-        {} as Record<string, { category: string; color: string; amount: number }>,
-      );
+    const previousById = new Map(previousExpenses.map((c) => [c.id, c.value]));
 
-    const previousCategoryExpenses = previousMonthTransactions
-      .filter((t) => t.type === 'EXPENSE')
-      .reduce(
-        (acc, t) => {
-          const catId = t.categoryId;
-          if (!acc[catId]) {
-            acc[catId] = { amount: 0 };
-          }
-          acc[catId].amount += Number(t.amount);
-          return acc;
-        },
-        {} as Record<string, { amount: number }>,
-      );
-
-    const comparisons = Object.values(categoryExpenses).map((cat) => {
-      const catId = Object.keys(categoryExpenses).find((k) => categoryExpenses[k] === cat);
-      const prevAmount = catId ? previousCategoryExpenses[catId]?.amount || 0 : 0;
-      const change = prevAmount > 0 ? ((cat.amount - prevAmount) / prevAmount) * 100 : 0;
-
+    const comparisons = currentExpenses.map((cat) => {
+      const prevAmount = previousById.get(cat.id) ?? 0;
       return {
-        category: cat.category,
-        currentMonth: cat.amount,
+        category: cat.name,
+        currentMonth: cat.value,
         previousMonth: prevAmount,
-        change,
+        change: prevAmount > 0 ? ((cat.value - prevAmount) / prevAmount) * 100 : 0,
         color: cat.color,
       };
     });
 
-    const totalExpense = Object.values(categoryExpenses).reduce((sum, c) => sum + c.amount, 0);
+    const totalExpense = currentTotals.expense;
 
-    const highlights = Object.values(categoryExpenses)
-      .map((cat) => {
-        const catId = Object.keys(categoryExpenses).find((k) => categoryExpenses[k] === cat);
-        const prevAmount = catId ? previousCategoryExpenses[catId]?.amount || 0 : 0;
-        const trend = cat.amount > prevAmount ? 'up' : cat.amount < prevAmount ? 'down' : 'stable';
-
-        return {
-          category: cat.category,
-          amount: cat.amount,
-          percentage: totalExpense > 0 ? (cat.amount / totalExpense) * 100 : 0,
-          trend,
-          color: cat.color,
-        };
-      })
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 10);
+    const highlights = currentExpenses.slice(0, 10).map((cat) => {
+      const prevAmount = previousById.get(cat.id) ?? 0;
+      return {
+        category: cat.name,
+        amount: cat.value,
+        percentage: totalExpense > 0 ? (cat.value / totalExpense) * 100 : 0,
+        trend: cat.value > prevAmount ? 'up' : cat.value < prevAmount ? 'down' : 'stable',
+        color: cat.color,
+      };
+    });
 
     const insights: Array<{
       type: 'increase' | 'decrease' | 'warning' | 'info';

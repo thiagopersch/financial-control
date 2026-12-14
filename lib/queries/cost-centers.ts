@@ -1,3 +1,6 @@
+import { COST_CENTER_SORT } from '@/lib/constants/sortable-columns';
+import { listOrderBy, parseSort } from '@/lib/utils/sort';
+import type { Prisma } from '@prisma/client';
 import { getSession } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants/pagination';
@@ -45,6 +48,7 @@ export async function getCostCenters(): Promise<CostCenterDTO[]> {
 
 export type GetCostCentersParams = {
   q?: string;
+  sort?: string;
   parent?: string;
   page?: number;
   pageSize?: number;
@@ -77,7 +81,10 @@ export async function getCostCentersPaginated(
     const [costCenters, totalCount] = await Promise.all([
       prisma.costCenter.findMany({
         where,
-        orderBy: { name: 'asc' },
+        orderBy: listOrderBy<Prisma.CostCenterOrderByWithRelationInput>(
+          parseSort(params.sort, COST_CENTER_SORT),
+          { name: 'asc' },
+        ),
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

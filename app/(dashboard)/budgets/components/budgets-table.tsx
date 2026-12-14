@@ -6,7 +6,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { Progress } from '@/components/ui/progress';
 import { cn, formatCurrency } from '@/lib/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useServerTable } from '@/hooks/use-server-table';
 
 const monthNames = [
   'Janeiro',
@@ -46,7 +46,11 @@ interface BudgetsTableProps {
   budgets: BudgetData[];
   onEdit: (budget: BudgetData) => void;
   onDelete: (budget: BudgetData) => void;
-  paginationSlot?: HTMLDivElement | null;
+  /** Busca, filtros e ações exibidos na barra da tabela. */
+  toolbar: Pick<
+    React.ComponentProps<typeof DataTable>,
+    'search' | 'filterPanel' | 'hasActiveFilters' | 'toolbarActions' | 'refreshing'
+  >;
   page: number;
   pageSize: number;
   totalCount: number;
@@ -56,19 +60,12 @@ export function BudgetsTable({
   budgets,
   onEdit,
   onDelete,
-  paginationSlot,
+  toolbar,
   page,
   pageSize,
   totalCount,
 }: BudgetsTableProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set(key, value);
-    router.push(`${window.location.pathname}?${params.toString()}`);
-  };
+  const table = useServerTable({ page, pageSize, totalCount });
 
   const columns: ColumnDef<BudgetData>[] = [
     {
@@ -91,6 +88,7 @@ export function BudgetsTable({
     },
     {
       id: 'spent',
+      accessorFn: (budget) => budget.spent ?? 0,
       header: 'Valor Gasto',
       cell: ({ row }) => {
         const percent = row.original.percent || 0;
@@ -129,7 +127,8 @@ export function BudgetsTable({
       },
     },
     {
-      accessorKey: 'month',
+      id: 'month',
+      accessorFn: (budget) => monthNames[budget.month - 1],
       header: 'Mês',
       cell: ({ row }) => monthNames[row.original.month - 1] || '-',
     },
@@ -138,7 +137,8 @@ export function BudgetsTable({
       header: 'Ano',
     },
     {
-      accessorKey: 'alertAt80',
+      id: 'alertAt80',
+      accessorFn: (budget) => (budget.alertAt80 ? 'Sim' : 'Não'),
       header: 'Alertar aos 80%',
       cell: ({ row }) => (
         <Badge variant={row.original.alertAt80 ? 'secondary' : 'outline'}>
@@ -147,7 +147,8 @@ export function BudgetsTable({
       ),
     },
     {
-      accessorKey: 'alertAt100',
+      id: 'alertAt100',
+      accessorFn: (budget) => (budget.alertAt100 ? 'Sim' : 'Não'),
       header: 'Alertar ao Estourar',
       cell: ({ row }) => (
         <Badge variant={row.original.alertAt100 ? 'secondary' : 'outline'}>
@@ -166,22 +167,11 @@ export function BudgetsTable({
 
   return (
     <DataTable
+      {...table}
+      {...toolbar}
       columns={columns}
       data={budgets}
       emptyMessage="Nenhum orçamento configurado."
-      paginationSlot={paginationSlot}
-      manualPagination={{
-        page,
-        pageSize,
-        totalCount,
-        onPageChange: (p) => updateParam('page', String(p)),
-        onPageSizeChange: (size) => {
-          const params = new URLSearchParams(searchParams);
-          params.set('pageSize', String(size));
-          params.set('page', '1');
-          router.push(`${window.location.pathname}?${params.toString()}`);
-        },
-      }}
     />
   );
 }

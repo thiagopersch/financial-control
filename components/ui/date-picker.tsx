@@ -1,5 +1,6 @@
 'use client';
 
+import { useFloatingField } from '@/components/ui/field-label-context';
 import { DatePicker as MuiDatePicker } from '@mui/x-date-pickers/DatePicker';
 import * as React from 'react';
 
@@ -10,7 +11,6 @@ import * as React from 'react';
 interface DatePickerProps {
   date?: Date;
   setDate: (date?: Date) => void;
-  placeholder?: string;
   className?: string;
   /** Exibe o botão de limpar quando há data selecionada (padrão: true). */
   clearable?: boolean;
@@ -18,23 +18,31 @@ interface DatePickerProps {
   disabled?: boolean;
   minDate?: Date;
   maxDate?: Date;
+  id?: string;
+  'aria-invalid'?: boolean | 'true' | 'false';
 }
 
 export function DatePicker({
   date,
   setDate,
-  placeholder = 'Selecione uma data',
   className,
   clearable = true,
   label,
   disabled,
   minDate,
   maxDate,
+  id,
+  'aria-invalid': ariaInvalid,
 }: DatePickerProps) {
+  const context = useFloatingField();
+  // Label explícito (ex.: "De"/"Até") tem prioridade sobre o do grupo.
+  const floating = label ? null : context;
+  const invalid = ariaInvalid === true || ariaInvalid === 'true';
+
   return (
     <MuiDatePicker
       className={className}
-      label={label}
+      label={label ?? floating?.label}
       value={date ?? null}
       onChange={(value) => {
         if (value === null) setDate(undefined);
@@ -45,7 +53,14 @@ export function DatePicker({
       maxDate={maxDate}
       format="dd/MM/yyyy"
       slotProps={{
-        textField: { size: 'small', fullWidth: true, inputProps: { placeholder } } as never,
+        textField: {
+          id,
+          size: 'small',
+          fullWidth: true,
+          variant: floating?.variant ?? 'outlined',
+          ...(invalid ? { error: true } : {}),
+          ...(floating ? { 'data-floating-label': '' } : {}),
+        } as never,
         field: { clearable },
         popper: { sx: { '& .MuiPaper-root': { boxShadow: 3 } } },
       }}

@@ -332,7 +332,11 @@ export function DebtFormPage({
                   Cancelar
                 </Button>
                 {activeTab === 'summary' ? (
-                  <Button type="button" onClick={handleSubmitWithValidation} disabled={isSubmitting}>
+                  <Button
+                    type="button"
+                    onClick={handleSubmitWithValidation}
+                    disabled={isSubmitting}
+                  >
                     {isSubmitting
                       ? 'Salvando...'
                       : type === 'create'

@@ -11,9 +11,15 @@ type SearchInputProps = {
   handleSearch: (value: string) => void;
   /** Tempo (ms) sem digitar até a busca ser disparada. */
   debounceMs?: number;
+  placeholder?: string;
 };
 
-export function SearchInput({ searchParams, handleSearch, debounceMs = 400 }: SearchInputProps) {
+export function SearchInput({
+  searchParams,
+  handleSearch,
+  debounceMs = 400,
+  placeholder = 'Buscar...',
+}: SearchInputProps) {
   const query = searchParams.get('q') ?? '';
   const [value, setValue] = useState(query);
   const [prevQuery, setPrevQuery] = useState(query);
@@ -38,17 +44,17 @@ export function SearchInput({ searchParams, handleSearch, debounceMs = 400 }: Se
 
   return (
     <div className="flex w-full items-center gap-2 md:w-auto">
-      <div className="relative w-full md:w-[25rem]">
+      <div className="relative w-full md:w-[20rem]">
         {search.isPending ? (
-          <Loader2 className="text-muted-foreground absolute top-3 left-3 h-4 w-4 animate-spin" />
+          <Loader2 className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4 animate-spin" />
         ) : (
-          <Search className="text-muted-foreground absolute top-3 left-3 h-4 w-4" />
+          <Search className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4" />
         )}
         <Input
           type="search"
           aria-label="Buscar"
-          placeholder="Buscar por descrição, categoria ou fornecedor..."
-          className="bg-background h-10 w-full pr-9 pl-8 [&::-webkit-search-cancel-button]:hidden"
+          placeholder={placeholder}
+          className="h-9 w-full pr-9 pl-8 [&::-webkit-search-cancel-button]:hidden"
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -70,7 +76,7 @@ export function SearchInput({ searchParams, handleSearch, debounceMs = 400 }: Se
             onClick={handleClear}
             type="button"
             aria-label="Limpar busca"
-            className="absolute top-3 right-3 h-4 w-4"
+            className="absolute top-2.5 right-3 h-4 w-4"
           >
             <X className="h-4 w-4" />
           </Button>

@@ -6,8 +6,8 @@
 
 /** Período global (MonthSelector) — permanece na URL. */
 export const PERIOD_PARAMS = ['year', 'month'];
-/** Paginação — permanece na URL. */
-export const PAGINATION_PARAMS = ['page', 'pageSize'];
+/** Paginação e ordenação — permanecem na URL. */
+export const PAGINATION_PARAMS = ['page', 'pageSize', 'sort'];
 export const NON_FILTER_PARAMS = [...PERIOD_PARAMS, ...PAGINATION_PARAMS];
 
 const PAGE_FILTERS_COOKIE_PREFIX = 'pf_';

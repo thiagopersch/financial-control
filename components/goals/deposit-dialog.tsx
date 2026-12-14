@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { DialogFooter } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field-label-context';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { depositToGoal } from '@/lib/actions/goals';
@@ -78,25 +79,19 @@ export function DepositDialog({
       showFooter={false}
     >
       <div className="py-4">
-        <div className="grid gap-2">
-          <Label htmlFor="amount">Valor do Depósito</Label>
-          <div className="relative">
-            <span className="text-muted-foreground absolute top-1/2 left-3 -translate-y-1/2">
-              R$
-            </span>
-            <Input
-              id="amount"
-              type="number"
-              step="0.01"
-              min="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0,00"
-              className="pl-8"
-              autoFocus
-            />
-          </div>
-        </div>
+        <Field>
+          <Label htmlFor="amount">Valor do Depósito (R$)</Label>
+          <Input
+            id="amount"
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="0,00"
+            autoFocus
+          />
+        </Field>
       </div>
 
       <DialogFooter>

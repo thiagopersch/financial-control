@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  FieldLabelProvider,
+  fieldSx,
+  findFieldLabel,
+  markAsFieldLabel,
+} from '@/components/ui/field-label-context';
 import { Label } from '@/components/ui/label';
 import { Slot } from '@/components/ui/slot';
 import Box from '@mui/material/Box';
@@ -62,20 +68,17 @@ const FormItem = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
     const value = React.useMemo(() => ({ id }), [id]);
     return (
       <FormItemContext.Provider value={value}>
-        <Box
-          ref={ref}
-          className={className}
-          sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}
-          {...(props as Record<string, unknown>)}
-        >
-          {children}
-        </Box>
+        <FieldLabelProvider value={findFieldLabel(children)}>
+          <Box ref={ref} className={className} sx={fieldSx} {...(props as Record<string, unknown>)}>
+            {children}
+          </Box>
+        </FieldLabelProvider>
       </FormItemContext.Provider>
     );
   },
 );
 
-const FormLabel = React.forwardRef<
+const FormLabelBase = React.forwardRef<
   HTMLLabelElement,
   React.LabelHTMLAttributes<HTMLLabelElement> & { required?: boolean }
 >(function FormLabel({ className, required, children, ...props }, ref) {
@@ -98,6 +101,8 @@ const FormLabel = React.forwardRef<
     </Label>
   );
 });
+
+const FormLabel = markAsFieldLabel(FormLabelBase, 'form');
 
 const FormControl = React.forwardRef<
   HTMLElement,

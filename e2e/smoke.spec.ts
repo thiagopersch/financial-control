@@ -22,7 +22,9 @@ test.describe('fluxos críticos', () => {
     await expect(page.getByRole('navigation', { name: /paginação/i })).toBeVisible({
       timeout: 45_000,
     });
-    const rows = page.locator('tbody tr');
+    // Grade no desktop, cards no celular.
+    const rows = page.locator('.MuiDataGrid-row, [data-slot=data-card]');
+    await expect(rows.first()).toBeVisible({ timeout: 45_000 });
     expect(await rows.count()).toBeLessThanOrEqual(15);
   });
 

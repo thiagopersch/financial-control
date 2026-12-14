@@ -11,6 +11,7 @@ export default async function CategoriesPage({
     type?: string;
     color?: string;
     page?: string;
+    sort?: string;
     pageSize?: string;
   }>;
 }) {
@@ -26,6 +27,7 @@ export default async function CategoriesPage({
   const [{ categories, totalCount }, colors] = await Promise.all([
     getCategoriesPaginated({
       q: searchParams.q,
+      sort: searchParams.sort,
       type: searchParams.type,
       color: searchParams.color,
       page,

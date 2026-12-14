@@ -1,3 +1,6 @@
+import { SUPPLIER_SORT } from '@/lib/constants/sortable-columns';
+import { listOrderBy, parseSort } from '@/lib/utils/sort';
+import type { Prisma } from '@prisma/client';
 import { getSession } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { type SupplierPersonType } from '@prisma/client';
@@ -65,6 +68,7 @@ export async function getSuppliers(): Promise<SupplierDTO[]> {
 
 export type GetSuppliersParams = {
   q?: string;
+  sort?: string;
   personType?: string;
   isActive?: string;
   page?: number;
@@ -98,7 +102,10 @@ export async function getSuppliersPaginated(
     const [suppliers, totalCount] = await Promise.all([
       prisma.supplier.findMany({
         where,
-        orderBy: { name: 'asc' },
+        orderBy: listOrderBy<Prisma.SupplierOrderByWithRelationInput>(
+          parseSort(params.sort, SUPPLIER_SORT),
+          { name: 'asc' },
+        ),
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

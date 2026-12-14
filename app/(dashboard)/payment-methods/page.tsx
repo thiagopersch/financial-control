@@ -11,6 +11,7 @@ export default async function PaymentMethodsPage({
     q?: string;
     isCreditCard?: string;
     page?: string;
+    sort?: string;
     pageSize?: string;
   }>;
 }) {
@@ -26,6 +27,7 @@ export default async function PaymentMethodsPage({
   const [{ paymentMethods, totalCount }, accounts] = await Promise.all([
     getPaymentMethodsPaginated({
       q: searchParams.q,
+      sort: searchParams.sort,
       isCreditCard: searchParams.isCreditCard,
       page,
       pageSize,

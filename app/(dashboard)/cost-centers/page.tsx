@@ -10,6 +10,7 @@ export default async function CostCentersPage({
     q?: string;
     parent?: string;
     page?: string;
+    sort?: string;
     pageSize?: string;
   }>;
 }) {
@@ -24,6 +25,7 @@ export default async function CostCentersPage({
 
   const { costCenters, totalCount } = await getCostCentersPaginated({
     q: searchParams.q,
+    sort: searchParams.sort,
     parent: searchParams.parent,
     page,
     pageSize,

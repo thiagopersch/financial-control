@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldLabelProvider } from '@/components/ui/field-label-context';
 import { Button } from '@/components/ui/button';
 import { Slot, useControllableOpen } from '@/components/ui/slot';
 import Box from '@mui/material/Box';
@@ -140,7 +141,7 @@ export function DialogContent({
         } as never,
       }}
     >
-      {children}
+      <FieldLabelProvider value={null}>{children}</FieldLabelProvider>
       {(showExpandButton || showCloseButton) && (
         <Box sx={{ position: 'absolute', top: 8, right: 8, display: 'flex', gap: 0.5 }}>
           {showExpandButton && (

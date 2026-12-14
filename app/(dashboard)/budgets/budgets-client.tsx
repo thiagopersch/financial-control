@@ -5,7 +5,6 @@ import { BudgetsTable } from '@/app/(dashboard)/budgets/components/budgets-table
 import { BudgetDialog } from '@/components/budgets/budget-dialog';
 import { MonthSelector } from '@/components/month-selector';
 import { usePeriodTransition } from '@/components/period-transition';
-import { LoadingOverlay } from '@/components/ui/loading-overlay';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { DeleteConfirmModal } from '@/components/ui/delete-confirm-modal';
@@ -14,7 +13,7 @@ import { useCrudDialogState } from '@/hooks/use-crud-dialog-state';
 import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
 import { deleteBudget } from '@/lib/actions/budgets';
 import { usePersistedFiltersStore } from '@/hooks/use-filters-store';
-import { PieChart } from 'lucide-react';
+import { PieChart, Plus } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parsePageSize } from '@/lib/constants/pagination';
@@ -97,8 +96,6 @@ export function BudgetsPageClient({ categories }: BudgetsPageClientProps) {
   // Depois da primeira carga, recargas mostram overlay sobre a lista em vez do skeleton.
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const { isPending: isPeriodPending, startPeriodTransition } = usePeriodTransition();
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
-  const [showFilters, setShowFilters] = useState(false);
 
   const {
     selected: editingBudget,
@@ -114,6 +111,7 @@ export function BudgetsPageClient({ categories }: BudgetsPageClientProps) {
     requestDelete: handleDelete,
     confirmDelete: handleConfirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm<BudgetData>((budget) => deleteBudget(budget.id), {
     successMessage: 'Orçamento excluído com sucesso.',
     errorMessage: 'Erro ao excluir orçamento',
@@ -255,25 +253,7 @@ export function BudgetsPageClient({ categories }: BudgetsPageClientProps) {
 
   return (
     <div className="space-y-6">
-      <ListPageHeader
-        headerActions={<MonthSelector />}
-        searchParams={searchParams}
-        onSearch={handleSearch}
-        hasActiveFilters={hasActiveFilters}
-        showFilters={showFilters}
-        onToggleFilters={() => setShowFilters((prev) => !prev)}
-        createLabel="Novo Orçamento"
-        onCreate={openCreateBudget}
-        paginationSlotRef={setPaginationSlot}
-        filtersPanel={
-          <BudgetsFilters
-            searchParams={searchParams}
-            applyFilters={applyFilters}
-            handleClearFilters={handleClearFilters}
-            categories={categories}
-          />
-        }
-      />
+      <ListPageHeader headerActions={<MonthSelector />} />
 
       <div className="text-muted-foreground text-sm">
         {isAllPeriod ? (
@@ -299,13 +279,31 @@ export function BudgetsPageClient({ categories }: BudgetsPageClientProps) {
           ))}
         </div>
       ) : (
-        <LoadingOverlay size="md" loading={isPeriodPending || isLoading} className="rounded-2xl">
-          {budgets.length > 0 ? (
+        <>
+          {budgets.length > 0 || qParam || hasActiveFilters ? (
             <BudgetsTable
-              budgets={budgets}
+              budgets={budgets.filter((budget) => !isRemoved(budget))}
               onEdit={handleEdit}
               onDelete={handleDelete}
-              paginationSlot={paginationSlot}
+              toolbar={{
+                refreshing: isPeriodPending || isLoading,
+                search: { searchParams, onSearch: handleSearch },
+                hasActiveFilters,
+                filterPanel: (
+                  <BudgetsFilters
+                    searchParams={searchParams}
+                    applyFilters={applyFilters}
+                    handleClearFilters={handleClearFilters}
+                    categories={categories}
+                  />
+                ),
+                toolbarActions: (
+                  <Button type="button" onClick={openCreateBudget}>
+                    <Plus />
+                    Novo Orçamento
+                  </Button>
+                ),
+              }}
               page={page}
               pageSize={pageSize}
               totalCount={totalCount}
@@ -329,7 +327,7 @@ export function BudgetsPageClient({ categories }: BudgetsPageClientProps) {
               </CardContent>
             </Card>
           )}
-        </LoadingOverlay>
+        </>
       )}
 
       <BudgetDialog

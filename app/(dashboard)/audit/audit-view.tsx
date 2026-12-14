@@ -220,11 +220,13 @@ export function AuditView() {
     {
       accessorKey: 'action',
       header: 'Ação',
+      meta: { exportValue: (log) => actionLabels[log.action] || log.action },
       cell: ({ row }) => getActionBadge(row.original.action),
     },
     {
       accessorKey: 'entity',
       header: 'Entidade',
+      meta: { exportValue: (log) => entityLabels[log.entity] || log.entity },
       cell: ({ row }) => (
         <span className="font-medium">
           {entityLabels[row.original.entity] || row.original.entity}
@@ -233,6 +235,7 @@ export function AuditView() {
     },
     {
       id: 'user',
+      accessorFn: (log) => log.user.name || log.user.email,
       header: 'Usuário',
       cell: ({ row }) => (
         <span className="text-muted-foreground">
@@ -243,6 +246,7 @@ export function AuditView() {
     {
       accessorKey: 'createdAt',
       header: 'Data',
+      meta: { exportValue: (log) => new Date(log.createdAt).toLocaleString('pt-BR') },
       cell: ({ row }) => (
         <div className="text-muted-foreground flex items-center gap-1 whitespace-nowrap">
           <Calendar className="h-3.5 w-3.5" />
@@ -305,6 +309,7 @@ export function AuditView() {
         <DataTable
           columns={columns}
           data={filteredLogs}
+          searchable={false}
           emptyMessage="Nenhum registro encontrado."
           onRowClick={setSelectedLog}
         />

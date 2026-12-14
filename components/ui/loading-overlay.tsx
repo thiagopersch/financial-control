@@ -3,7 +3,6 @@
 import { usePeriodTransition } from '@/components/period-transition';
 import { cn } from '@/lib/utils';
 import Skeleton from '@mui/material/Skeleton';
-import { AnimatePresence, motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 
 const LOADING_TEXT = 'Buscando informações...';
@@ -24,26 +23,16 @@ export function LoadingOverlay({ loading, children, className }: LoadingOverlayP
   return (
     <div className={cn('relative', className)} aria-busy={loading}>
       <div style={{ visibility: loading ? 'hidden' : 'visible', height: '100%' }}>{children}</div>
-      <AnimatePresence>
-        {loading && (
-          <motion.div
-            key="loading-skeleton"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            role="status"
-            className="absolute inset-0 z-10"
-          >
-            <Skeleton
-              variant="rounded"
-              animation="wave"
-              sx={{ width: '100%', height: '100%', transform: 'none', borderRadius: 'inherit' }}
-            />
-            <span className="sr-only">{LOADING_TEXT}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {loading && (
+        <div role="status" className="animate-in fade-in absolute inset-0 z-10 duration-150">
+          <Skeleton
+            variant="rounded"
+            animation="wave"
+            sx={{ width: '100%', height: '100%', transform: 'none', borderRadius: 'inherit' }}
+          />
+          <span className="sr-only">{LOADING_TEXT}</span>
+        </div>
+      )}
     </div>
   );
 }

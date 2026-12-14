@@ -1,10 +1,10 @@
 'use client';
 
-import { inputSx } from '@/components/ui/input';
+import { AutocompleteInput } from '@/components/ui/autocomplete-input';
+import { useFloatingField } from '@/components/ui/field-label-context';
 import { VIRTUALIZE_OPTIONS_THRESHOLD, VirtualListbox } from '@/components/ui/virtual-listbox';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import InputBase from '@mui/material/InputBase';
 import { ChevronDownIcon } from 'lucide-react';
 import * as React from 'react';
 
@@ -39,7 +39,7 @@ export function SelectSearch({
   options,
   value,
   onValueChange,
-  placeholder = 'Selecione...',
+  placeholder,
   emptyText = 'Nenhum resultado encontrado.',
   className,
   disabled,
@@ -52,6 +52,7 @@ export function SelectSearch({
     () => options.find((o) => o.value === value) ?? null,
     [options, value],
   );
+  const floating = useFloatingField();
   const grouped = options.some((o) => o.group);
   const virtualize = !grouped && options.length > VIRTUALIZE_OPTIONS_THRESHOLD;
 
@@ -80,28 +81,18 @@ export function SelectSearch({
           {option.label}
         </Box>
       )}
+      id={id}
       renderInput={(params) => (
-        <InputBase
-          ref={params.slotProps.input.ref}
-          onMouseDown={params.slotProps.input.onMouseDown}
-          inputProps={{
-            ...params.slotProps.htmlInput,
-            id: id ?? params.id,
-            'aria-invalid': ariaInvalid,
-            'aria-describedby': ariaDescribedBy,
-          }}
-          placeholder={placeholder}
-          disabled={params.disabled}
-          fullWidth
-          error={ariaInvalid === true}
-          endAdornment={params.slotProps.input.endAdornment}
+        <AutocompleteInput
+          params={params}
+          placeholder={placeholder ?? (floating ? undefined : 'Selecione...')}
+          invalid={ariaInvalid === true}
+          inputProps={{ 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedBy }}
           startAdornment={
             selected?.icon ? (
               <Box sx={{ display: 'flex', mr: 0.5 }}>{selected.icon}</Box>
             ) : undefined
           }
-          className={params.slotProps.input.className}
-          sx={{ ...inputSx, pr: '56px !important' }}
         />
       )}
     />

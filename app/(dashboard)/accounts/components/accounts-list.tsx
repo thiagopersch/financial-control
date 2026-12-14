@@ -66,6 +66,7 @@ export function AccountsList({ accounts, onRefresh }: AccountsListProps) {
     requestDelete: handleDelete,
     confirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deleteAccount, {
     successMessage: 'Conta excluída com sucesso!',
     errorMessage: 'Não foi possível excluir a conta!',
@@ -142,7 +143,7 @@ export function AccountsList({ accounts, onRefresh }: AccountsListProps) {
             </div>
           ) : (
             <ActionsAccounts
-              accounts={paginatedAccounts}
+              accounts={paginatedAccounts.filter((account) => !isRemoved(account.id))}
               openEdit={openEdit}
               handleDelete={handleDelete}
               typeIcons={typeIcons}

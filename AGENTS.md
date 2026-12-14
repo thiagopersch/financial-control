@@ -31,7 +31,7 @@ Sistema profissional de gestão financeira pessoal e empresarial.
 | Cache          | Upstash Redis (`lib/cache/redis.ts`)  |
 | Fila           | Upstash QStash (`lib/queue`, `lib/jobs`) |
 | Observabilidade | OpenTelemetry (`instrumentation.ts`) + RUM (`/api/vitals`) |
-| Tabelas        | @tanstack/react-table                |
+| Tabelas        | MUI X DataGrid (colunas em `ColumnDef` do TanStack) |
 | Animações      | Framer Motion                        |
 | Gráficos       | Recharts                             |
 
@@ -212,14 +212,17 @@ const { data, isLoading } = useTransactions();
 
 - Priorizar Server Components
 - Paginação obrigatória (no banco: `skip/take`; nunca carregar tudo e paginar em JS)
-- Agregar no banco (`groupBy`/`aggregate`), nunca somar a tabela em JS
+- Agregar no banco (`groupBy`/`aggregate`, ou `lib/queries/analytics.ts`), nunca somar a tabela em JS
+- Toda FK usada em filtro/ordem tem índice; busca textual usa índice GIN `pg_trgm`
 - Sem N+1: nada de query dentro de loop — buscar em lote (`in`) e usar `createMany`
 - `select` só das colunas usadas; consultas independentes em `Promise.all`
 - Sessão sempre via `getSession()` (`lib/auth/session.ts`, deduplicada por request)
 - Cache de leituras frequentes com `cachedForWorkspace` (invalidação automática por escrita)
 - Tarefas lentas (e-mail, WhatsApp, alertas, agendamentos) vão para a fila: `enqueue()`
 - APIs externas sempre com `fetchWithTimeout` e o `externalApiTimeoutMs` do workspace
-- Bibliotecas pesadas (exportação, editor, markdown) com `import()`/`next/dynamic`
+- Bibliotecas pesadas (exportação, editor, markdown, gráficos, DataGrid) com `import()`/`next/dynamic`
+- Páginas com várias consultas: um `<Suspense>` por bloco, com skeleton (ver dashboard)
+- `staleTimes` ligado: depois de mudar filtro guardado em cookie, chamar `router.refresh()`
 - Listas longas virtualizadas (`@tanstack/react-virtual`; DataTable e Autocomplete já fazem)
 - Imagens com `next/image` (AVIF/WebP, lazy); uploads no Vercel Blob
 - Scripts de terceiros só via `next/script` com `afterInteractive`/`lazyOnload`
@@ -245,6 +248,12 @@ Ferramentas:
 - MUI como base (tema em `components/theme/theme.ts`, dark mode pela classe `.dark`)
 - Primitivos do app em `components/ui/*` (Button, Dialog, Select…) já são MUI: reutilizar
 - Tailwind apenas para layout (grid, flex, gap, spacing) — cor/tipografia vêm do tema MUI
+- Listagens sempre com `DataTable` (`components/ui/data-table.tsx`): busca, filtros, colunas,
+  exportação e ações ficam na toolbar; no celular vira cards. `ListPageHeader` só com título
+- Paginação no servidor: ordenar com `useServerTable` + lista permitida em
+  `lib/constants/sortable-columns.ts`; destaque de linha com `getRowTone`
+- Inputs com label flutuante: usar `FormItem` + `FormLabel` (ou `FilterField`), o controle lê o label
+- Exclusão otimista com `useDeleteConfirm` (`isRemoved`)
 - Atualização otimista (SWR `optimisticData` / `useOptimistic`) em ações frequentes
 - Responsivo
 - Dark mode obrigatório

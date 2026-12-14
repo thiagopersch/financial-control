@@ -3,7 +3,7 @@ import { getSession } from '@/lib/auth/session';
 import { hasPermission } from '@/lib/permissions/has-permission';
 import prisma from '@/lib/prisma';
 import { getRulesPaginated } from '@/lib/queries/rules';
-import { RulesContent } from '@/components/rules/rules-content';
+import { RulesList } from '@/components/rules/rules-list';
 import { parsePageSize } from '@/lib/constants/pagination';
 
 export default async function RulesPage({
@@ -13,6 +13,7 @@ export default async function RulesPage({
     q?: string;
     category?: string;
     page?: string;
+    sort?: string;
     pageSize?: string;
   }>;
 }) {
@@ -30,6 +31,7 @@ export default async function RulesPage({
   const [{ rules, totalCount }, categories] = await Promise.all([
     getRulesPaginated({
       q: searchParams.q,
+      sort: searchParams.sort,
       category: searchParams.category,
       page,
       pageSize,
@@ -42,7 +44,7 @@ export default async function RulesPage({
 
   return (
     <div className="animate-in fade-in space-y-6 duration-700">
-      <RulesContent
+      <RulesList
         rules={rules}
         categories={categories}
         canModify={hasPermission(session.user.permissions, 'rules', 'CREATE')}

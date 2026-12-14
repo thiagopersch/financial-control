@@ -1,6 +1,11 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth/session';
-import prisma from '@/lib/prisma';
+import {
+  type ExpenseDimension,
+  getTotalsByDimension,
+  getTotalsByType,
+  mergeByName,
+} from '@/lib/queries/analytics';
 import { startOfMonth, endOfMonth, subMonths, startOfYear, endOfYear } from 'date-fns';
 
 export async function GET(request: NextRequest) {
@@ -44,76 +49,39 @@ export async function GET(request: NextRequest) {
         endDate = endOfMonth(now);
     }
 
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        workspaceId: session.user.workspaceId,
-        date: { gte: startDate, lte: endDate },
-      },
-      select: {
-        type: true,
-        amount: true,
-        date: true,
-        category: { select: { name: true, color: true } },
-        account: { select: { name: true, color: true } },
-        costCenter: { select: { name: true, color: true } },
-      },
-      orderBy: { date: 'desc' },
-    });
-
-    const totalIncome = transactions
-      .filter((t) => t.type === 'INCOME')
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-
-    const totalExpense = transactions
-      .filter((t) => t.type === 'EXPENSE')
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-
-    const netResult = totalIncome - totalExpense;
-
-    const expenseTransactions = transactions.filter((t) => t.type === 'EXPENSE');
-
+    const workspaceId = session.user.workspaceId;
+    const range = { start: startDate, end: endDate };
     type Grouped = Record<string, { value: number; color: string | null }>;
+    const none: Grouped = {};
+    const byDimension = (type: 'INCOME' | 'EXPENSE', dimension: ExpenseDimension, empty: string) =>
+      getTotalsByDimension(workspaceId, range, type, dimension, empty).then((totals): Grouped =>
+        Object.fromEntries(
+          mergeByName(totals).map(({ name, value, color }) => [name, { value, color }]),
+        ),
+      );
 
-    const groupBy = (
-      list: typeof transactions,
-      getName: (t: (typeof transactions)[number]) => string,
-      getColor: (t: (typeof transactions)[number]) => string | null,
-    ) =>
-      list.reduce((acc, t) => {
-        const name = getName(t);
-        if (!acc[name]) acc[name] = { value: 0, color: getColor(t) };
-        acc[name].value += Number(t.amount);
-        return acc;
-      }, {} as Grouped);
-
-    const categoryData = groupBy(
-      expenseTransactions,
-      (t) => t.category?.name || 'Sem categoria',
-      (t) => t.category?.color || null,
+    // Só o agrupamento pedido pela métrica é consultado.
+    const [totals, categoryData, accountData, costCenterData, incomeByCategory] = await Promise.all(
+      [
+        getTotalsByType(workspaceId, range),
+        metric === 'total_expense' || metric === 'by_category'
+          ? byDimension('EXPENSE', 'category', 'Sem categoria')
+          : none,
+        metric === 'by_account' ? byDimension('EXPENSE', 'account', 'Sem conta') : none,
+        metric === 'by_cost_center' ? byDimension('EXPENSE', 'costCenter', 'Sem centro') : none,
+        metric === 'total_income' ? byDimension('INCOME', 'category', 'Sem categoria') : none,
+      ],
     );
 
-    const accountData = groupBy(
-      expenseTransactions,
-      (t) => t.account?.name || 'Sem conta',
-      (t) => t.account?.color || null,
-    );
-
-    const costCenterData = groupBy(
-      expenseTransactions,
-      (t) => t.costCenter?.name || 'Sem centro',
-      (t) => t.costCenter?.color || null,
-    );
+    const totalIncome = totals.income;
+    const totalExpense = totals.expense;
+    const netResult = totalIncome - totalExpense;
 
     let chartData: { name: string; value: number; fill?: string | null }[] = [];
     let tableData: { category: string; value: number; percentage: string }[] = [];
 
     switch (metric) {
-      case 'total_income': {
-        const incomeByCategory = groupBy(
-          transactions.filter((t) => t.type === 'INCOME'),
-          (t) => t.category?.name || 'Sem categoria',
-          (t) => t.category?.color || null,
-        );
+      case 'total_income':
         chartData = Object.entries(incomeByCategory).map(([name, g]) => ({
           name,
           value: g.value,
@@ -127,8 +95,7 @@ export async function GET(request: NextRequest) {
           }))
           .sort((a, b) => b.value - a.value);
         break;
-      }
-      case 'total_expense': {
+      case 'total_expense':
         chartData = Object.entries(categoryData).map(([name, g]) => ({
           name,
           value: g.value,
@@ -142,7 +109,6 @@ export async function GET(request: NextRequest) {
           }))
           .sort((a, b) => b.value - a.value);
         break;
-      }
       case 'net_result':
         chartData = [
           { name: 'Receitas', value: totalIncome },
@@ -227,7 +193,7 @@ export async function GET(request: NextRequest) {
         totalIncome,
         totalExpense,
         netResult,
-        transactionCount: transactions.length,
+        transactionCount: totals.count,
       },
     });
   } catch (error) {

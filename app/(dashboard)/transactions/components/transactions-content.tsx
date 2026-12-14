@@ -1,9 +1,14 @@
 'use client';
 
-import { PeriodLoading } from '@/components/ui/loading-overlay';
+import { MonthSelector } from '@/components/month-selector';
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { useTransactionExport } from '@/hooks/use-transaction-export';
+import { useUrlFilters } from '@/hooks/use-url-filters';
 import type { WorkspaceUserOption } from '@/lib/queries/users';
 import { useState } from 'react';
-import { TransactionsHeader } from './transactions-header';
+import { ActionButtons } from './action-buttons';
+import { Filters } from './filters';
+import { TransferModal } from './transfer-modal';
 import { TransactionsTable } from './transactions-table';
 import type { TransactionTotals } from '@/lib/utils/transaction-totals';
 
@@ -42,38 +47,67 @@ export function TransactionsContent({
   page,
   pageSize,
 }: TransactionsContentProps) {
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const filters = useUrlFilters({ includePeriod: true });
+  const exportTransactions = useTransactionExport(filters.searchParams);
 
   return (
     <>
-      <TransactionsHeader
+      <ListPageHeader
+        title="Transações"
+        description="Monitore e gerencie todas as suas entradas e saídas."
+        headerActions={
+          <div className="max-md:w-full">
+            <MonthSelector transactionCounts={transactionCounts} restoreOnMount={false} />
+          </div>
+        }
+      />
+
+      <TransactionsTable
+        transactions={transactions}
         categories={categories}
         suppliers={suppliers}
         accounts={accounts}
-        accountsWithBalance={accountsWithBalance}
         costCenters={costCenters}
-        paymentMethods={paymentMethods}
-        creditCards={creditCards}
-        transactionCounts={transactionCounts}
-        users={users}
         canModify={canModify}
-        paginationSlotRef={setPaginationSlot}
+        totalCount={totalCount}
+        totals={totals}
+        page={page}
+        pageSize={pageSize}
+        toolbar={{
+          search: {
+            searchParams: filters.searchParams,
+            onSearch: filters.handleSearch,
+            placeholder: 'Buscar por descrição, categoria ou fornecedor...',
+          },
+          hasActiveFilters: filters.hasActiveFilters,
+          filterPanel: (
+            <Filters
+              // Remonta quando a URL muda (ex.: filtros restaurados) para ressincronizar o rascunho.
+              key={filters.searchParams.toString()}
+              searchParams={filters.searchParams}
+              applyFilters={filters.applyFilters}
+              handleClearFilters={filters.handleClearFilters}
+              categories={categories}
+              accounts={accounts}
+              users={users ?? []}
+            />
+          ),
+          toolbarActions: canModify ? (
+            <ActionButtons onTransfer={() => setIsTransferModalOpen(true)} />
+          ) : undefined,
+          exportable: !!canModify,
+          onExport: exportTransactions,
+        }}
       />
-      <PeriodLoading size="md" className="rounded-2xl">
-        <TransactionsTable
-          transactions={transactions}
-          categories={categories}
-          suppliers={suppliers}
-          accounts={accounts}
-          costCenters={costCenters}
-          canModify={canModify}
-          totalCount={totalCount}
-          totals={totals}
-          page={page}
-          pageSize={pageSize}
-          paginationSlot={paginationSlot}
-        />
-      </PeriodLoading>
+
+      <TransferModal
+        isOpen={isTransferModalOpen}
+        onClose={() => setIsTransferModalOpen(false)}
+        accounts={accountsWithBalance || accounts}
+        paymentMethods={paymentMethods ?? []}
+        creditCards={creditCards ?? []}
+      />
     </>
   );
 }

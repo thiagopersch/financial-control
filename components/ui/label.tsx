@@ -1,15 +1,17 @@
 'use client';
 
+import { markAsFieldLabel } from '@/components/ui/field-label-context';
 import FormLabel from '@mui/material/FormLabel';
 import * as React from 'react';
 
 export type LabelProps = React.ComponentProps<'label'>;
 
 /** Rótulo de campo (MUI `FormLabel`). */
-export function Label({ className, children, ...props }: LabelProps) {
+function LabelBase({ className, children, ...props }: LabelProps) {
   return (
     <FormLabel
       data-slot="label"
+      data-field-label=""
       className={className}
       sx={{
         display: 'flex',
@@ -27,3 +29,5 @@ export function Label({ className, children, ...props }: LabelProps) {
     </FormLabel>
   );
 }
+
+export const Label = markAsFieldLabel(LabelBase, 'label');

@@ -1,5 +1,11 @@
 'use client';
 
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { useServerTable } from '@/hooks/use-server-table';
+import { useUrlFilters } from '@/hooks/use-url-filters';
+import { COST_CENTER_SORT } from '@/lib/constants/sortable-columns';
+import { Plus } from 'lucide-react';
+import { CostCentersFilters } from './cost-centers-filters';
 import { ActionsDataTable } from '@/components/ui/actions-data-table';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
@@ -9,11 +15,8 @@ import { useDeleteConfirm } from '@/hooks/use-delete-confirm';
 import { deleteCostCenter } from '@/lib/actions/cost-centers';
 import type { CostCenterDTO } from '@/lib/queries/cost-centers';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowUpDown, TrendingUp } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { TrendingUp } from 'lucide-react';
 import { CostCentersForm } from './cost-centers-form';
-import { CostCentersHeader } from './cost-centers-header';
 
 interface CostCentersListProps {
   costCenters: CostCenterDTO[];
@@ -30,9 +33,8 @@ export function CostCentersList({
   page,
   pageSize,
 }: CostCentersListProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
+  const filters = useUrlFilters();
+  const table = useServerTable({ page, pageSize, totalCount, sortable: COST_CENTER_SORT });
 
   const {
     selected: selectedCostCenter,
@@ -47,31 +49,17 @@ export function CostCentersList({
     requestDelete: handleDelete,
     confirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deleteCostCenter, {
     successMessage: 'Centro de custo excluído com sucesso',
     errorMessage: 'Erro ao excluir centro de custo',
     onSuccess: onRefresh,
   });
 
-  const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set(key, value);
-    router.push(`${window.location.pathname}?${params.toString()}`);
-  };
-
   const columns: ColumnDef<CostCenterDTO>[] = [
     {
       accessorKey: 'name',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          Nome
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      header: 'Nome',
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
           <TrendingUp className="text-muted-foreground h-4 w-4" />
@@ -95,24 +83,30 @@ export function CostCentersList({
 
   return (
     <div className="flex flex-col gap-4">
-      <CostCentersHeader onCreate={openCreate} paginationSlotRef={setPaginationSlot} />
+      <ListPageHeader
+        title="Centros de Custo"
+        description="Organize suas despesas por centro de custo."
+      />
       <DataTable
+        {...table}
         columns={columns}
-        data={costCenters}
+        data={costCenters.filter((item) => !isRemoved(item.id))}
         emptyMessage="Nenhum centro de custo criado."
-        manualPagination={{
-          page,
-          pageSize,
-          totalCount,
-          onPageChange: (p) => updateParam('page', String(p)),
-          onPageSizeChange: (size) => {
-            const params = new URLSearchParams(searchParams);
-            params.set('pageSize', String(size));
-            params.set('page', '1');
-            router.push(`${window.location.pathname}?${params.toString()}`);
-          },
-        }}
-        paginationSlot={paginationSlot}
+        search={{ searchParams: filters.searchParams, onSearch: filters.handleSearch }}
+        hasActiveFilters={filters.hasActiveFilters}
+        filterPanel={
+          <CostCentersFilters
+            searchParams={filters.searchParams}
+            applyFilters={filters.applyFilters}
+            handleClearFilters={filters.handleClearFilters}
+          />
+        }
+        toolbarActions={
+          <Button type="button" onClick={openCreate}>
+            <Plus />
+            Novo Centro de Custo
+          </Button>
+        }
       />
 
       <CostCentersForm

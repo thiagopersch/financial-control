@@ -1,3 +1,6 @@
+import { PAYMENT_METHOD_SORT } from '@/lib/constants/sortable-columns';
+import { listOrderBy, parseSort } from '@/lib/utils/sort';
+import type { Prisma } from '@prisma/client';
 import { getSession } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants/pagination';
@@ -52,6 +55,7 @@ export async function getPaymentMethods(): Promise<PaymentMethodDTO[]> {
 
 export type GetPaymentMethodsParams = {
   q?: string;
+  sort?: string;
   isCreditCard?: string;
   page?: number;
   pageSize?: number;
@@ -83,9 +87,10 @@ export async function getPaymentMethodsPaginated(
             select: { id: true, name: true, color: true },
           },
         },
-        orderBy: {
-          name: 'asc',
-        },
+        orderBy: listOrderBy<Prisma.PaymentMethodOrderByWithRelationInput>(
+          parseSort(params.sort, PAYMENT_METHOD_SORT),
+          { name: 'asc' },
+        ),
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

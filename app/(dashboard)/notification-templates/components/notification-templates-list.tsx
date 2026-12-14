@@ -1,5 +1,7 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
 import { TestSendDialog } from '@/components/notification-templates/test-send-dialog';
 import { NotificationTemplatesFilters } from './notification-templates-filters';
 import { ActionsDataTable } from '@/components/ui/actions-data-table';
@@ -56,6 +58,7 @@ export function NotificationTemplatesList({
     requestDelete: handleDelete,
     confirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deleteNotificationTemplate, {
     successMessage: 'Template excluído com sucesso!',
     errorMessage: 'Não foi possível excluir o template!',
@@ -66,8 +69,6 @@ export function NotificationTemplatesList({
   const [channelFilter, setChannelFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState('all');
-  const [showFilters, setShowFilters] = useState(false);
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
 
   usePersistedPageFilters(
     'notification-templates',
@@ -215,16 +216,15 @@ export function NotificationTemplatesList({
       <ListPageHeader
         title="Templates de Notificação"
         description="Crie templates de e-mail e WhatsApp para disparo automático de notificações."
-        searchParams={searchParams}
-        onSearch={setSearch}
-        canCreate={canCreate}
-        createLabel="Novo template"
-        onCreate={() => router.push('/notification-templates/new')}
-        paginationSlotRef={setPaginationSlot}
+      />
+
+      <DataTable
+        columns={visibleColumns}
+        data={filteredTemplates.filter((item) => !isRemoved(item.id))}
+        emptyMessage="Nenhum template de notificação encontrado."
+        search={{ searchParams, onSearch: setSearch }}
         hasActiveFilters={hasActiveFilters}
-        showFilters={showFilters}
-        onToggleFilters={() => setShowFilters((v) => !v)}
-        filtersPanel={
+        filterPanel={
           <NotificationTemplatesFilters
             channelFilter={channelFilter}
             typeFilter={typeFilter}
@@ -233,13 +233,14 @@ export function NotificationTemplatesList({
             onClear={clearFilters}
           />
         }
-      />
-
-      <DataTable
-        columns={visibleColumns}
-        data={filteredTemplates}
-        emptyMessage="Nenhum template de notificação encontrado."
-        paginationSlot={paginationSlot}
+        toolbarActions={
+          canCreate ? (
+            <Button type="button" onClick={() => router.push('/notification-templates/new')}>
+              <Plus />
+              Novo template
+            </Button>
+          ) : undefined
+        }
       />
 
       <DeleteConfirmModal

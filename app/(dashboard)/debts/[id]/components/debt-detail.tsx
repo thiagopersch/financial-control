@@ -96,6 +96,7 @@ export function DebtDetail({
     {
       accessorKey: 'dueDate',
       header: 'Vencimento',
+      meta: { exportValue: (t) => new Date(t.dueDate ?? t.date) },
       cell: ({ row }) =>
         format(new Date(row.original.dueDate ?? row.original.date), 'dd/MM/yyyy', {
           locale: ptBR,
@@ -104,6 +105,7 @@ export function DebtDetail({
     {
       accessorKey: 'competence',
       header: 'Competência',
+      meta: { exportValue: (t) => formatCompetence(t.competence) },
       cell: ({ row }) => formatCompetence(row.original.competence),
     },
     {
@@ -118,6 +120,14 @@ export function DebtDetail({
     {
       accessorKey: 'status',
       header: 'Status',
+      meta: {
+        exportValue: (t) =>
+          t.status === TransactionStatus.PAID
+            ? 'Pago'
+            : t.status === TransactionStatus.OVERDUE
+              ? 'Atrasado'
+              : 'Pendente',
+      },
       cell: ({ row }) => <InstallmentStatusMenu transaction={row.original} />,
     },
     {

@@ -14,12 +14,17 @@ interface UseDeleteConfirmOptions<TId> {
   onSuccess?: (id: TId) => void;
 }
 
+/**
+ * Confirmação de exclusão com remoção otimista: o diálogo fecha na hora e a lista
+ * filtra o item com `isRemoved`; se a action falhar, ele volta.
+ */
 export function useDeleteConfirm<TId = string>(
   deleteFn: (id: TId) => Promise<DeleteActionResult>,
   { successMessage, errorMessage, onSuccess }: UseDeleteConfirmOptions<TId>,
 ) {
   const [isOpen, setIsOpen] = useState(false);
   const [idToDelete, setIdToDelete] = useState<TId | null>(null);
+  const [removed, setRemoved] = useState<ReadonlySet<TId>>(() => new Set());
 
   const requestDelete = (id: TId) => {
     setIdToDelete(id);
@@ -31,17 +36,34 @@ export function useDeleteConfirm<TId = string>(
     setIdToDelete(null);
   };
 
+  const restore = (id: TId) =>
+    setRemoved((current) => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+
   const confirmDelete = async () => {
     if (idToDelete == null) return;
-    const result = await deleteFn(idToDelete);
-    if (result.success) {
-      showSuccess(successMessage);
-      onSuccess?.(idToDelete);
-    } else {
-      showError(result.error || errorMessage);
-    }
+    const id = idToDelete;
     cancel();
+    setRemoved((current) => new Set(current).add(id));
+    try {
+      const result = await deleteFn(id);
+      if (result.success) {
+        showSuccess(successMessage);
+        onSuccess?.(id);
+      } else {
+        restore(id);
+        showError(result.error || errorMessage);
+      }
+    } catch {
+      restore(id);
+      showError(errorMessage);
+    }
   };
 
-  return { isOpen, idToDelete, requestDelete, confirmDelete, cancel };
+  const isRemoved = (id: TId) => removed.has(id);
+
+  return { isOpen, idToDelete, requestDelete, confirmDelete, cancel, isRemoved };
 }

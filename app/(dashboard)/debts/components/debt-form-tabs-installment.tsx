@@ -144,7 +144,6 @@ export function DebtInstallmentTab({ form }: DebtInstallmentTabProps) {
                 <DatePicker
                   date={field.value ? parseISO(field.value) : undefined}
                   setDate={(date) => field.onChange(date ? date.toISOString() : '')}
-                  placeholder="Selecione a data"
                 />
               </FormControl>
               <FormMessage />

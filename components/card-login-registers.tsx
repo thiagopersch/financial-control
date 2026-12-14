@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 
 export function CardLoginRegisters({ children }: { children: React.ReactNode }) {
@@ -15,19 +14,12 @@ export function CardLoginRegisters({ children }: { children: React.ReactNode }) 
         <div className="bg-primary/15 absolute -bottom-[10%] left-[20%] h-[30%] w-[30%] animate-pulse rounded-full blur-[100px]" />
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: -20 }}
-        transition={{
-          duration: 0.4,
-          ease: [0.22, 1, 0.36, 1],
-        }}
+      <div
         key={pathname}
-        className="relative z-10 w-full max-w-md"
+        className="animate-in fade-in zoom-in-95 slide-in-from-bottom-4 relative z-10 w-full max-w-md duration-400 motion-reduce:animate-none"
       >
         {children}
-      </motion.div>
+      </div>
 
       <div
         className="absolute inset-0 z-0 opacity-20"

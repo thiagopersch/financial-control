@@ -1,5 +1,7 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
 import { ActionsDataTable } from '@/components/ui/actions-data-table';
 import { Badge } from '@/components/ui/badge';
 import { DataTable } from '@/components/ui/data-table';
@@ -39,6 +41,7 @@ export function PermissionProfilesList({ profiles, onRefresh }: PermissionProfil
     requestDelete: handleDelete,
     confirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deletePermissionProfile, {
     successMessage: 'Perfil de permissão excluído com sucesso!',
     errorMessage: 'Não foi possível excluir o perfil de permissão!',
@@ -46,7 +49,6 @@ export function PermissionProfilesList({ profiles, onRefresh }: PermissionProfil
   });
 
   const [search, setSearch] = useState('');
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
 
   const searchParams = useMemo(() => {
     const params = new URLSearchParams();
@@ -90,7 +92,8 @@ export function PermissionProfilesList({ profiles, onRefresh }: PermissionProfil
       ),
     },
     {
-      accessorKey: 'permissionIds',
+      id: 'permissionIds',
+      accessorFn: (profile) => profile.permissionIds.length,
       header: 'Permissões',
       cell: ({ row }) => (
         <span className="text-muted-foreground text-sm">{row.original.permissionIds.length}</span>
@@ -136,20 +139,21 @@ export function PermissionProfilesList({ profiles, onRefresh }: PermissionProfil
       <ListPageHeader
         title="Perfis de Permissão"
         description="Crie perfis e controle exatamente o que cada um pode ver, criar, editar ou excluir."
-        showFilterToggle={false}
-        searchParams={searchParams}
-        onSearch={setSearch}
-        canCreate={canCreate}
-        createLabel="Novo Perfil"
-        onCreate={openCreate}
-        paginationSlotRef={setPaginationSlot}
       />
 
       <DataTable
         columns={visibleColumns}
-        data={filteredProfiles}
+        data={filteredProfiles.filter((item) => !isRemoved(item.id))}
         emptyMessage="Nenhum perfil de permissão encontrado."
-        paginationSlot={paginationSlot}
+        search={{ searchParams, onSearch: setSearch }}
+        toolbarActions={
+          canCreate ? (
+            <Button type="button" onClick={openCreate}>
+              <Plus />
+              Novo Perfil
+            </Button>
+          ) : undefined
+        }
       />
 
       <DeleteConfirmModal

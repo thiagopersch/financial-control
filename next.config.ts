@@ -18,9 +18,13 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
 
   experimental: {
+    // Voltar a uma tela visitada há pouco não refaz a ida ao servidor. Mutações
+    // (revalidatePath/router.refresh) descartam esse cache.
+    staleTimes: { dynamic: 30, static: 300 },
     // Importa só os módulos usados de bibliotecas com muitos re-exports.
     optimizePackageImports: [
       '@mui/material',
+      '@mui/x-data-grid',
       '@mui/x-date-pickers',
       'lucide-react',
       'date-fns',

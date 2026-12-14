@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field-label-context';
 import { Label } from '@/components/ui/label';
 import { SelectSearch, type SelectSearchOption } from '@/components/ui/select-search';
 import { sendTestNotificationTemplate } from '@/lib/actions/notification-template-test-send';
@@ -41,12 +42,12 @@ const PAGE_LABELS: Record<string, string> = Object.fromEntries(
   VARIABLE_CATALOG.map((page) => [page.id, page.label]),
 );
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function LabeledControl({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label className="text-xs font-medium">{label}</Label>
+    <Field>
+      <Label>{label}</Label>
       {children}
-    </div>
+    </Field>
   );
 }
 
@@ -127,7 +128,7 @@ export function TestSendDialog({ template, users, open, onOpenChange }: TestSend
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
-          <Field label="Destinatário">
+          <LabeledControl label="Destinatário">
             <SelectSearch
               options={users.map((u) => ({
                 value: u.id,
@@ -137,10 +138,10 @@ export function TestSendDialog({ template, users, open, onOpenChange }: TestSend
               onValueChange={setUserId}
               placeholder="Selecione um usuário"
             />
-          </Field>
+          </LabeledControl>
 
           {detectedPages.map((page) => (
-            <Field key={page} label={PAGE_LABELS[page] || page}>
+            <LabeledControl key={page} label={PAGE_LABELS[page] || page}>
               {page === 'transaction' ? (
                 <AsyncSelectSearch
                   value={entityIds.transaction ?? null}
@@ -169,7 +170,7 @@ export function TestSendDialog({ template, users, open, onOpenChange }: TestSend
                   placeholder={`Selecione ${PAGE_LABELS[page] || page}`}
                 />
               )}
-            </Field>
+            </LabeledControl>
           ))}
         </DialogBody>
         <DialogFooter>

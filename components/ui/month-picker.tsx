@@ -4,9 +4,11 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@/components/ui/button';
+import { useFloatingField } from '@/components/ui/field-label-context';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { parseYearMonthString } from '@/lib/utils/competence';
+import TextField from '@mui/material/TextField';
 
 export const MONTH_LABELS = [
   'Janeiro',
@@ -115,11 +117,14 @@ interface MonthPickerProps {
 export function MonthPicker({
   value,
   onChange,
-  placeholder = 'Selecione mês/ano',
+  placeholder,
   className,
   disabled,
-  ...rest
+  id,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
 }: MonthPickerProps) {
+  const floating = useFloatingField();
   const selected = value ? parseYearMonthString(value) : null;
   const [open, setOpen] = React.useState(false);
   const [viewYear, setViewYear] = React.useState(selected?.year ?? new Date().getFullYear());
@@ -132,26 +137,35 @@ export function MonthPicker({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
+        <TextField
+          id={id}
+          className={className}
           disabled={disabled}
-          className={cn(
-            'h-10 w-full justify-start text-left font-normal',
-            !selected && 'text-muted-foreground',
-            className,
-          )}
-          {...rest}
-        >
-          <CalendarDays className="mr-2 h-4 w-4" />
-          {selected ? (
-            <span className="tabular-nums">
-              {String(selected.month).padStart(2, '0')}/{selected.year}
-            </span>
-          ) : (
-            <span>{placeholder}</span>
-          )}
-        </Button>
+          error={ariaInvalid === true}
+          variant={floating?.variant ?? 'outlined'}
+          label={floating?.label}
+          placeholder={placeholder ?? (floating ? undefined : 'Selecione mês/ano')}
+          value={selected ? `${String(selected.month).padStart(2, '0')}/${selected.year}` : ''}
+          onKeyDown={(event: React.KeyboardEvent) => {
+            if (['Enter', ' ', 'ArrowDown'].includes(event.key)) {
+              event.preventDefault();
+              handleOpenChange(true);
+            }
+          }}
+          {...(floating ? { 'data-floating-label': '' } : {})}
+          slotProps={{
+            inputLabel: {
+              required: floating?.required,
+              ...(floating?.hasHtmlFor ? { htmlFor: undefined } : {}),
+              ...(placeholder ? { shrink: true } : {}),
+            },
+            input: {
+              readOnly: true,
+              endAdornment: <CalendarDays className="h-4 w-4 opacity-60" />,
+            },
+            htmlInput: { 'aria-describedby': ariaDescribedBy, className: 'cursor-pointer' },
+          }}
+        />
       </PopoverTrigger>
       <PopoverContent className="w-72" align="start">
         <MonthGrid

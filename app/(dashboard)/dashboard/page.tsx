@@ -11,6 +11,8 @@ import { SummaryCard } from '@/components/dashboard/summary-card';
 import { SupplierChart } from '@/components/dashboard/supplier-chart';
 import { MonthSelector } from '@/components/month-selector';
 import { PeriodLoading } from '@/components/ui/loading-overlay';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Suspense } from 'react';
 import {
   getBudgetData,
   getCategoryData,
@@ -75,34 +77,12 @@ export default async function DashboardPage(props: {
         : competenceRange(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1)
       : undefined;
 
-  const [
-    stats,
-    chartData,
-    categoryData,
-    statusData,
-    supplierData,
-    paidByData,
-    { debts },
-    budgets,
-    goals,
-    recentTransactions,
-    transactionCounts,
-    { goalsCount, budgetsCount, debtsCount },
-  ] = await Promise.all([
-    getDashboardStats(competence),
-    getChartData(selectedMonth, isFullYear, isAllPeriod),
-    getCategoryData(competence),
-    getStatusData(competence),
-    getSupplierData(competence),
-    getPaidByData(competence),
-    getDebtsData(),
-    getBudgetData(selectedMonth.getMonth() + 1, selectedMonth.getFullYear()),
-    getGoalsData(),
-    getRecentTransactions(competence),
-    getTransactionCountsByYear(),
-    getSummaryCount(startDate, endDate, selectedMonth.getMonth() + 1, selectedMonth.getFullYear()),
-  ]);
+  const fullYear = !!isFullYear;
+  const budgetMonth = selectedMonth.getMonth() + 1;
+  const budgetYear = selectedMonth.getFullYear();
 
+  // Cada bloco consulta o que precisa: o cabeçalho aparece na hora e os cards
+  // chegam conforme as consultas terminam (antes a página esperava as doze).
   return (
     <div className="animate-in fade-in space-y-8 duration-700">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -110,47 +90,148 @@ export default async function DashboardPage(props: {
           <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-muted-foreground">Visão geral das suas finanças</p>
         </div>
-        <MonthSelector transactionCounts={transactionCounts} />
+        <Suspense fallback={<Skeleton className="h-10 w-64" />}>
+          <Period />
+        </Suspense>
       </div>
 
-      <StatsCards stats={stats} isFullYear={!!isFullYear} />
+      <Suspense fallback={<Block className="h-32" />}>
+        <Stats competence={competence} isFullYear={fullYear} />
+      </Suspense>
 
-      <SummaryCard goalsCount={goalsCount} budgetsCount={budgetsCount} debtsCount={debtsCount} />
+      <Suspense fallback={<Block className="h-24" />}>
+        <Summary startDate={startDate} endDate={endDate} month={budgetMonth} year={budgetYear} />
+      </Suspense>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <PeriodLoading size="md" className={`${CHART_LOADING_CLASS} md:col-span-2 lg:col-span-4`}>
-          <OverviewChart data={chartData} isFullYear={isFullYear} isAllPeriod={isAllPeriod} />
+          <Suspense fallback={<Block />}>
+            <Overview month={selectedMonth} isFullYear={fullYear} isAllPeriod={isAllPeriod} />
+          </Suspense>
         </PeriodLoading>
         <PeriodLoading size="md" className={`${CHART_LOADING_CLASS} lg:col-span-3`}>
-          <CategoryPieChart data={categoryData} />
+          <Suspense fallback={<Block />}>
+            <Categories competence={competence} />
+          </Suspense>
         </PeriodLoading>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <PeriodLoading size="md" className={CHART_LOADING_CLASS}>
-          <StatusChart data={statusData} />
+          <Suspense fallback={<Block />}>
+            <Status competence={competence} />
+          </Suspense>
         </PeriodLoading>
         <PeriodLoading size="md" className={CHART_LOADING_CLASS}>
-          <SupplierChart data={supplierData} />
+          <Suspense fallback={<Block />}>
+            <Suppliers competence={competence} />
+          </Suspense>
         </PeriodLoading>
         <PeriodLoading size="md" className={CHART_LOADING_CLASS}>
-          <PaidByChart data={paidByData} />
+          <Suspense fallback={<Block />}>
+            <PaidBy competence={competence} />
+          </Suspense>
         </PeriodLoading>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <DebtProgressChart debts={debts} />
+        <Suspense fallback={<Block />}>
+          <Debts />
+        </Suspense>
         <PeriodLoading size="md" className={CHART_LOADING_CLASS}>
-          <BudgetProgressChart budgets={budgets} />
+          <Suspense fallback={<Block />}>
+            <Budgets month={budgetMonth} year={budgetYear} />
+          </Suspense>
         </PeriodLoading>
-        <GoalProgressChart goals={goals} />
+        <Suspense fallback={<Block />}>
+          <Goals />
+        </Suspense>
       </div>
 
       <PeriodLoading size="md" className="rounded-2xl">
-        <RecentTransactions
-          transactions={recentTransactions.map((t) => ({ ...t, amount: Number(t.amount) }))}
-        />
+        <Suspense fallback={<Block className="h-80" />}>
+          <Recent competence={competence} />
+        </Suspense>
       </PeriodLoading>
     </div>
+  );
+}
+
+type Competence = Parameters<typeof getDashboardStats>[0];
+
+function Block({ className = 'h-72' }: { className?: string }) {
+  return <Skeleton className={`w-full rounded-2xl ${className}`} />;
+}
+
+async function Period() {
+  return <MonthSelector transactionCounts={await getTransactionCountsByYear()} />;
+}
+
+async function Stats({ competence, isFullYear }: { competence: Competence; isFullYear: boolean }) {
+  return <StatsCards stats={await getDashboardStats(competence)} isFullYear={isFullYear} />;
+}
+
+async function Summary({
+  startDate,
+  endDate,
+  month,
+  year,
+}: {
+  startDate?: Date;
+  endDate?: Date;
+  month: number;
+  year: number;
+}) {
+  return <SummaryCard {...await getSummaryCount(startDate, endDate, month, year)} />;
+}
+
+async function Overview({
+  month,
+  isFullYear,
+  isAllPeriod,
+}: {
+  month: Date;
+  isFullYear: boolean;
+  isAllPeriod: boolean;
+}) {
+  const data = await getChartData(month, isFullYear, isAllPeriod);
+  return <OverviewChart data={data} isFullYear={isFullYear} isAllPeriod={isAllPeriod} />;
+}
+
+async function Categories({ competence }: { competence: Competence }) {
+  return <CategoryPieChart data={await getCategoryData(competence)} />;
+}
+
+async function Status({ competence }: { competence: Competence }) {
+  return <StatusChart data={await getStatusData(competence)} />;
+}
+
+async function Suppliers({ competence }: { competence: Competence }) {
+  return <SupplierChart data={await getSupplierData(competence)} />;
+}
+
+async function PaidBy({ competence }: { competence: Competence }) {
+  return <PaidByChart data={await getPaidByData(competence)} />;
+}
+
+async function Debts() {
+  const { debts } = await getDebtsData();
+  return <DebtProgressChart debts={debts} />;
+}
+
+async function Budgets({ month, year }: { month: number; year: number }) {
+  return <BudgetProgressChart budgets={await getBudgetData(month, year)} />;
+}
+
+async function Goals() {
+  return <GoalProgressChart goals={await getGoalsData()} />;
+}
+
+async function Recent({ competence }: { competence: Competence }) {
+  const transactions = await getRecentTransactions(competence);
+  return (
+    <RecentTransactions
+      transactions={transactions.map((t) => ({ ...t, amount: Number(t.amount) }))}
+    />
   );
 }

@@ -2,7 +2,6 @@
 
 import { SearchInput } from '@/components/search';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { Plus, SlidersHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -12,11 +11,10 @@ interface ListPageHeaderProps {
   description?: string;
   /** Rendered next to the title/description (e.g. a MonthSelector). */
   headerActions?: ReactNode;
-  /** Hides the entire search/filters/create row, leaving only the title block. */
+  /** Sem `onSearch` só o bloco do título é exibido (a tabela tem a própria barra). */
   showControls?: boolean;
-
-  searchParams: URLSearchParams;
-  onSearch: (value: string) => void;
+  searchParams?: URLSearchParams;
+  onSearch?: (value: string) => void;
   /** Rendered next to the search input, always visible (no toggle) — e.g. a plain type Select. */
   inlineFilters?: ReactNode;
 
@@ -73,19 +71,21 @@ export function ListPageHeader({
         </div>
       )}
 
-      {showControls && (
+      {showControls && onSearch && searchParams && (
         <>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
-              <SearchInput searchParams={searchParams} handleSearch={onSearch} />
+          <div className="flex flex-row flex-wrap items-center gap-2">
+            <div className="flex w-full flex-row flex-wrap items-center gap-2 md:w-auto">
+              <div className="w-full md:w-auto">
+                <SearchInput searchParams={searchParams} handleSearch={onSearch} />
+              </div>
               {inlineFilters}
               {showFilterToggle && (
                 <Button
                   type="button"
                   variant={hasActiveFilters ? 'default' : 'outline'}
-                  size="lg"
+                  aria-pressed={showFilters}
                   onClick={onToggleFilters}
-                  className={cn('w-full shrink-0 md:w-auto')}
+                  className="shrink-0 max-md:flex-auto"
                 >
                   <SlidersHorizontal className="h-4 w-4" />
                   Filtros
@@ -93,11 +93,12 @@ export function ListPageHeader({
               )}
             </div>
 
-            <div className="flex w-full flex-col items-center gap-3 sm:flex-row md:w-auto">
+            <div className="hidden flex-1 md:block" />
+            <div className="flex flex-wrap items-center gap-2 empty:hidden max-md:flex-auto max-md:*:flex-auto">
               {createActions}
               {!createActions && canCreate && onCreate && (
-                <Button onClick={onCreate} className="w-full sm:w-auto">
-                  <Plus className="mr-2 h-4 w-4" /> {createLabel}
+                <Button onClick={onCreate}>
+                  <Plus /> {createLabel}
                 </Button>
               )}
               {paginationSlotRef && <div ref={paginationSlotRef} className="w-full md:w-auto" />}

@@ -1,13 +1,14 @@
 'use client';
 
-import MuiButton from '@mui/material/Button';
+import MuiButton, { type ButtonProps as MuiButtonProps } from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import type { SxProps, Theme } from '@mui/material/styles';
 import * as React from 'react';
 
 /**
  * Botão do app sobre o MUI (`Button`/`IconButton`). Mantém a API anterior
- * (`variant`, `size`, `asChild`) para não mexer nos consumidores.
+ * (`variant`, `size`, `asChild`) para não mexer nos consumidores e aceita o
+ * `loading` nativo do MUI (spinner + desabilitado).
  */
 export type ButtonVariant = 'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link';
 export type ButtonSize =
@@ -18,59 +19,72 @@ export interface ButtonProps extends Omit<React.ComponentProps<'button'>, 'color
   size?: ButtonSize | null;
   /** Renderiza o filho (ex.: `<Link>`) com o visual de botão. */
   asChild?: boolean;
+  loading?: boolean;
   sx?: SxProps<Theme>;
 }
+
+/** Alturas do Material: 36 padrão, 32 pequeno, 40 grande; botões de ícone são quadrados. */
+const HEIGHTS: Record<ButtonSize, number> = {
+  default: 36,
+  xs: 28,
+  sm: 32,
+  lg: 40,
+  icon: 36,
+  'icon-xs': 28,
+  'icon-sm': 32,
+  'icon-lg': 40,
+};
 
 const tint = (channel: string, alpha: number) =>
   `rgba(var(--mui-palette-${channel}Channel) / ${alpha})`;
 
-const VARIANT_SX: Record<ButtonVariant, SxProps<Theme>> = {
-  // M3 "Filled button": sem sombra em repouso, elevação leve ao passar o mouse.
-  default: { '&:hover': { boxShadow: 2 } },
-  outline: {
-    borderColor: 'divider',
-    color: 'text.primary',
-    bgcolor: 'background.paper',
-    '&:hover': { bgcolor: 'action.hover', borderColor: 'divider' },
-  },
+const VARIANTS: Record<
+  ButtonVariant,
+  { variant: MuiButtonProps['variant']; color: MuiButtonProps['color']; sx: SxProps<Theme> }
+> = {
+  default: { variant: 'contained', color: 'primary', sx: {} },
+  outline: { variant: 'outlined', color: 'primary', sx: {} },
+  // Botão "tonal" do Material: fundo tingido pela primária, sem sombra.
   secondary: {
-    bgcolor: 'action.hover',
-    color: 'text.primary',
-    '&:hover': { bgcolor: 'action.selected' },
+    variant: 'text',
+    color: 'primary',
+    sx: {
+      bgcolor: tint('primary-main', 0.12),
+      '&:hover': { bgcolor: tint('primary-main', 0.2) },
+    },
   },
-  ghost: { color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } },
-  destructive: {
-    color: 'error.main',
-    bgcolor: tint('error-main', 0.1),
-    '&:hover': { bgcolor: tint('error-main', 0.18) },
-  },
+  ghost: { variant: 'text', color: 'inherit', sx: {} },
+  destructive: { variant: 'contained', color: 'error', sx: {} },
   link: {
-    p: 0,
-    minWidth: 0,
-    color: 'primary.main',
-    '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' },
+    variant: 'text',
+    color: 'primary',
+    sx: {
+      px: 0,
+      height: 'auto',
+      '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' },
+    },
   },
 };
 
-const MUI_VARIANT: Record<ButtonVariant, 'contained' | 'outlined' | 'text'> = {
-  default: 'contained',
-  outline: 'outlined',
-  secondary: 'text',
-  ghost: 'text',
-  destructive: 'text',
-  link: 'text',
-};
-
-const SIZE_SX: Record<ButtonSize, SxProps<Theme>> = {
-  default: { height: 32, px: 1.25, fontSize: '0.875rem' },
-  xs: { height: 24, px: 1, fontSize: '0.75rem' },
-  sm: { height: 28, px: 1.25, fontSize: '0.8rem' },
-  lg: { height: 36, px: 1.5, fontSize: '0.875rem' },
-  icon: { width: 32, height: 32 },
-  'icon-xs': { width: 24, height: 24, '& svg': { width: 12, height: 12 } },
-  'icon-sm': { width: 28, height: 28 },
-  'icon-lg': { width: 36, height: 36 },
-};
+function textSizeSx(size: ButtonSize, height: number): SxProps<Theme> {
+  const compact = size === 'xs' || size === 'sm';
+  return {
+    height,
+    px: size === 'xs' ? 1.25 : size === 'sm' ? 1.5 : 2,
+    gap: compact ? 0.75 : 1,
+    fontSize: size === 'xs' ? '0.75rem' : size === 'sm' ? '0.8125rem' : '0.875rem',
+    lineHeight: 1,
+    // Celular: alvo de toque de 44px e rótulo que quebra em vez de estourar a célula.
+    '@media (max-width: 767px)': {
+      height: 'auto',
+      minHeight: Math.max(height, 44),
+      whiteSpace: 'normal',
+      py: 0.75,
+      lineHeight: 1.2,
+      textAlign: 'center',
+    },
+  };
+}
 
 function asChildProps(children: React.ReactNode) {
   if (!React.isValidElement(children)) return null;
@@ -86,14 +100,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
   const v: ButtonVariant = variant ?? 'default';
   const s: ButtonSize = size ?? 'default';
   const isIcon = s.startsWith('icon');
-  const styles = [
-    VARIANT_SX[v],
-    SIZE_SX[s],
-    // `IconButton` já é circular por padrão do MUI (M3-correto) — só zera padding/minWidth.
-    isIcon && { p: 0, minWidth: 0 },
-    isIcon && v === 'outline' && { border: 1, borderColor: 'divider' },
-    ...(Array.isArray(sx) ? sx : [sx]),
-  ] as SxProps<Theme>;
+  const height = HEIGHTS[s];
+  const extra = Array.isArray(sx) ? sx : [sx];
 
   const child = asChild ? asChildProps(children) : null;
   const shared = {
@@ -104,17 +112,32 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     'data-size': s,
     ...props,
     ...(child?.rest ?? {}),
+    // HTML nativo: <button> sem `type` dentro de <form> é submit — mesmo comportamento de antes.
+    ...(child ? { component: child.component } : { type: type ?? 'submit' }),
   };
+  const content = child ? (child.inner as React.ReactNode) : children;
 
   if (isIcon) {
     return (
       <IconButton
         {...(shared as React.ComponentProps<typeof IconButton>)}
-        {...(child ? { component: child.component } : { type: type ?? 'submit' })}
         color={v === 'destructive' ? 'error' : v === 'default' ? 'primary' : 'inherit'}
-        sx={styles}
+        sx={
+          [
+            { width: height, height, p: 0, minWidth: 0, flexShrink: 0 },
+            s === 'icon-xs' && { '& svg': { width: 14, height: 14 } },
+            v === 'outline' && { border: 1, borderColor: 'divider' },
+            v === 'default' && {
+              bgcolor: 'primary.main',
+              color: 'primary.contrastText',
+              '&:hover': { bgcolor: 'primary.dark' },
+            },
+            v === 'secondary' && { bgcolor: tint('primary-main', 0.12), color: 'primary.main' },
+            ...extra,
+          ] as SxProps<Theme>
+        }
       >
-        {child ? (child.inner as React.ReactNode) : children}
+        {content}
       </IconButton>
     );
   }
@@ -122,15 +145,19 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
   return (
     <MuiButton
       {...(shared as React.ComponentProps<typeof MuiButton>)}
-      // HTML nativo: <button> sem `type` dentro de <form> é submit — mesmo comportamento de antes.
-      {...(child ? { component: child.component } : { type: type ?? 'submit' })}
-      variant={MUI_VARIANT[v]}
-      color={
-        v === 'destructive' ? 'error' : v === 'default' || v === 'link' ? 'primary' : 'inherit'
+      variant={VARIANTS[v].variant}
+      color={VARIANTS[v].color}
+      sx={
+        [
+          textSizeSx(s, height),
+          { '& svg': { flexShrink: 0, pointerEvents: 'none' } },
+          { '& svg:not([class*="size-"]):not([class*="h-"])': { width: 16, height: 16 } },
+          VARIANTS[v].sx,
+          ...extra,
+        ] as SxProps<Theme>
       }
-      sx={styles}
     >
-      {child ? (child.inner as React.ReactNode) : children}
+      {content}
     </MuiButton>
   );
 });

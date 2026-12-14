@@ -1,12 +1,12 @@
 'use client';
 
-import { inputSx } from '@/components/ui/input';
+import { AutocompleteInput } from '@/components/ui/autocomplete-input';
+import { useFloatingField } from '@/components/ui/field-label-context';
 import { VIRTUALIZE_OPTIONS_THRESHOLD, VirtualListbox } from '@/components/ui/virtual-listbox';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
-import InputBase from '@mui/material/InputBase';
 import Tooltip from '@mui/material/Tooltip';
 import { ChevronDownIcon } from 'lucide-react';
 import * as React from 'react';
@@ -50,7 +50,7 @@ export function MultiSelect({
   options,
   value,
   onValueChange,
-  placeholder = 'Todos',
+  placeholder,
   emptyText = 'Nenhum resultado encontrado.',
   maxVisibleChips = 2,
   className,
@@ -63,6 +63,9 @@ export function MultiSelect({
       .map((item) => byValue.get(item))
       .filter((option): option is MultiSelectOption => !!option);
   }, [options, value]);
+  const floating = useFloatingField();
+  // Dentro de um filtro, o label já diz o que é; "Todos" indica seleção vazia.
+  const emptyPlaceholder = placeholder ?? 'Todos';
   const virtualize = options.length > VIRTUALIZE_OPTIONS_THRESHOLD;
 
   return (
@@ -131,30 +134,12 @@ export function MultiSelect({
           )}
         </>
       )}
+      id={id}
       renderInput={(params) => (
-        <InputBase
-          ref={params.slotProps.input.ref}
-          onMouseDown={params.slotProps.input.onMouseDown}
-          inputProps={{
-            ...params.slotProps.htmlInput,
-            id: id ?? params.id,
-            'aria-label': placeholder,
-          }}
-          placeholder={selected.length === 0 ? placeholder : undefined}
-          disabled={params.disabled}
-          fullWidth
-          startAdornment={params.slotProps.input.startAdornment}
-          endAdornment={params.slotProps.input.endAdornment}
-          className={params.slotProps.input.className}
-          sx={{
-            ...inputSx,
-            minHeight: 40,
-            flexWrap: 'wrap',
-            gap: 0.5,
-            py: 0.5,
-            pr: '56px !important',
-            '& input': { minWidth: 48, flex: 1 },
-          }}
+        <AutocompleteInput
+          params={params}
+          placeholder={selected.length === 0 ? emptyPlaceholder : undefined}
+          inputProps={floating ? undefined : { 'aria-label': emptyPlaceholder }}
         />
       )}
     />

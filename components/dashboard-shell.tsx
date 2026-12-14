@@ -46,7 +46,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       <main className={cn('flex min-h-screen flex-col', isCollapsed ? 'md:pl-[72px]' : 'md:pl-72')}>
         <header className="bg-background text-foreground sticky top-0 z-50 flex h-16 items-center justify-between border-b px-4 md:px-8">
-          <div className="flex items-center gap-x-2">
+          <div className="flex min-w-0 items-center gap-x-2">
             <Button onClick={onOpen} variant="ghost" size="icon" className="md:hidden">
               <Menu className="h-6 w-6" />
             </Button>
@@ -66,10 +66,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
-            <span className="text-muted-foreground px-4 text-lg font-bold">{title}</span>
+            <span className="text-muted-foreground truncate px-1 text-lg font-bold md:px-4">
+              {title}
+            </span>
           </div>
           <div className="flex-1" />
-          <div className="flex items-center gap-x-4">
+          <div className="flex shrink-0 items-center gap-x-2 sm:gap-x-4">
             <NotificationBell />
             <ModeToggle />
             <UserButton />

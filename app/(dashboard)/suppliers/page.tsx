@@ -11,6 +11,7 @@ export default async function SuppliersPage({
     personType?: string;
     isActive?: string;
     page?: string;
+    sort?: string;
     pageSize?: string;
   }>;
 }) {
@@ -25,6 +26,7 @@ export default async function SuppliersPage({
 
   const { suppliers, totalCount } = await getSuppliersPaginated({
     q: searchParams.q,
+    sort: searchParams.sort,
     personType: searchParams.personType,
     isActive: searchParams.isActive,
     page,

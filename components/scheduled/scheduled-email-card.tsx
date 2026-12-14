@@ -15,7 +15,6 @@ import { REPORT_TYPE_LABELS } from '@/lib/notification-templates/default-report-
 import type { ScheduledEmailDTO } from '@/lib/queries/scheduled-emails-client';
 import { formatInTimeZone } from '@/lib/services/email-schedule';
 import { cn } from '@/lib/utils';
-import { motion } from 'framer-motion';
 import {
   BellRing,
   ChartColumnBig,
@@ -86,11 +85,9 @@ export function ScheduledEmailCard({
   const status = item.lastStatus ? STATUS_META[item.lastStatus] : null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, delay: Math.min(index, 8) * 0.03 }}
-      className="h-full"
+    <div
+      className="animate-in fade-in slide-in-from-bottom-2 fill-mode-both h-full duration-200 motion-reduce:animate-none"
+      style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
     >
       <Card className={cn('hover-elevate h-full gap-4', !item.isActive && 'opacity-70')}>
         <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
@@ -228,6 +225,6 @@ export function ScheduledEmailCard({
           </dl>
         </CardContent>
       </Card>
-    </motion.div>
+    </div>
   );
 }

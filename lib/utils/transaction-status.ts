@@ -1,5 +1,3 @@
-import { alpha } from '@mui/material/styles';
-import type { SxProps, Theme } from '@mui/material/styles';
 import { addDays, isSameDay, startOfDay } from 'date-fns';
 
 type SituationTransaction = {
@@ -52,22 +50,9 @@ const SITUATION_ROLE: Record<TransactionSituation, 'paid' | 'overdue' | 'pending
   PENDING: 'pending',
 };
 
-/**
- * Estilo da linha da tabela por situação: fundo suave na cor do papel do tema,
- * mais escuro no hover, e um friso colorido à esquerda — via `sx`, não mais
- * Tailwind cru (a cor já responde ao claro/escuro pelo próprio tema).
- */
-export function getTransactionRowSx(situation: TransactionSituation): SxProps<Theme> {
-  const role = SITUATION_ROLE[situation];
-  return (theme) => {
-    const main = theme.palette[role].main;
-    return {
-      bgcolor: alpha(main, theme.palette.mode === 'dark' ? 0.12 : 0.06),
-      borderLeft: 3,
-      borderColor: main,
-      '&:hover': { bgcolor: alpha(main, theme.palette.mode === 'dark' ? 0.18 : 0.1) },
-    };
-  };
+/** Tom da linha na tabela (mesmas cores da legenda). */
+export function getTransactionRowTone(situation: TransactionSituation) {
+  return SITUATION_ROLE[situation];
 }
 
 export const TRANSACTION_SITUATION_LEGEND: {

@@ -1,7 +1,13 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import {
+  FieldLabelProvider,
+  fieldSx,
+  InputVariantProvider,
+} from '@/components/ui/field-label-context';
 import { cn } from '@/lib/utils';
+import Box from '@mui/material/Box';
 import { Filter, X } from 'lucide-react';
 
 interface FilterPanelProps {
@@ -49,9 +55,19 @@ export function FilterPanel({
 
 export function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-muted-foreground ml-1 text-xs font-semibold uppercase">{label}</span>
-      {children}
-    </div>
+    <InputVariantProvider value="outlined">
+      <FieldLabelProvider value={{ label }}>
+        <Box sx={fieldSx}>
+          <Box
+            component="span"
+            data-field-label=""
+            sx={{ ml: 0.5, typography: 'overline', color: 'text.secondary' }}
+          >
+            {label}
+          </Box>
+          {children}
+        </Box>
+      </FieldLabelProvider>
+    </InputVariantProvider>
   );
 }

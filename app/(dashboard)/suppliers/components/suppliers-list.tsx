@@ -1,5 +1,11 @@
 'use client';
 
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { useServerTable } from '@/hooks/use-server-table';
+import { useUrlFilters } from '@/hooks/use-url-filters';
+import { SUPPLIER_SORT } from '@/lib/constants/sortable-columns';
+import { Plus } from 'lucide-react';
+import { SuppliersFilters } from './suppliers-filters';
 import { ActionsDataTable } from '@/components/ui/actions-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,11 +18,8 @@ import type { SupplierDTO } from '@/lib/queries/suppliers';
 import { formatDocument } from '@/lib/utils/document';
 import { SupplierPersonType } from '@prisma/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowUpDown, MapPin, Phone } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { MapPin, Phone } from 'lucide-react';
 import { SuppliersForm } from './suppliers-form';
-import { SuppliersHeader } from './suppliers-header';
 
 interface SuppliersListProps {
   suppliers: SupplierDTO[];
@@ -33,9 +36,8 @@ export function SuppliersList({
   page,
   pageSize,
 }: SuppliersListProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
+  const filters = useUrlFilters();
+  const table = useServerTable({ page, pageSize, totalCount, sortable: SUPPLIER_SORT });
 
   const {
     selected: selectedSupplier,
@@ -50,6 +52,7 @@ export function SuppliersList({
     requestDelete: handleDelete,
     confirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deleteSupplier, {
     successMessage: 'Fornecedor excluído com sucesso',
     errorMessage: 'Erro ao excluir fornecedor',
@@ -59,16 +62,7 @@ export function SuppliersList({
   const columns: ColumnDef<SupplierDTO>[] = [
     {
       accessorKey: 'name',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          Nome
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      header: 'Nome',
       cell: ({ row }) => <span className="font-semibold">{row.original.name}</span>,
     },
     {
@@ -125,32 +119,32 @@ export function SuppliersList({
     },
   ];
 
-  const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set(key, value);
-    router.push(`${window.location.pathname}?${params.toString()}`);
-  };
-
   return (
     <div className="flex flex-col gap-4">
-      <SuppliersHeader onCreate={openCreate} paginationSlotRef={setPaginationSlot} />
+      <ListPageHeader
+        title="Fornecedores"
+        description="Gerencie seus fornecedores e parceiros comerciais."
+      />
       <DataTable
+        {...table}
         columns={columns}
-        data={suppliers}
+        data={suppliers.filter((item) => !isRemoved(item.id))}
         emptyMessage="Nenhum fornecedor criado."
-        manualPagination={{
-          page,
-          pageSize,
-          totalCount,
-          onPageChange: (p) => updateParam('page', String(p)),
-          onPageSizeChange: (size) => {
-            const params = new URLSearchParams(searchParams);
-            params.set('pageSize', String(size));
-            params.set('page', '1');
-            router.push(`${window.location.pathname}?${params.toString()}`);
-          },
-        }}
-        paginationSlot={paginationSlot}
+        search={{ searchParams: filters.searchParams, onSearch: filters.handleSearch }}
+        hasActiveFilters={filters.hasActiveFilters}
+        filterPanel={
+          <SuppliersFilters
+            searchParams={filters.searchParams}
+            applyFilters={filters.applyFilters}
+            handleClearFilters={filters.handleClearFilters}
+          />
+        }
+        toolbarActions={
+          <Button type="button" onClick={openCreate}>
+            <Plus />
+            Novo fornecedor
+          </Button>
+        }
       />
 
       <SuppliersForm

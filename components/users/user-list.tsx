@@ -1,5 +1,7 @@
 'use client';
 
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { Plus } from 'lucide-react';
 import { ActionsDataTable } from '@/components/ui/actions-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,20 +9,18 @@ import { DataTable } from '@/components/ui/data-table';
 import { Switch } from '@/components/ui/switch';
 import { toggleUserActive } from '@/lib/actions/users';
 import { hasPermission } from '@/lib/permissions/has-permission';
-import { cn } from '@/lib/utils';
 import { showError, showSuccess } from '@/lib/utils/toast';
 import type { PermissionProfile, Profile, User } from '@prisma/client';
 import { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ArrowUpDown, KeyRound, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { KeyRound, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { DeleteUserModal } from './delete-user-modal';
 import { ResetPasswordModal } from './reset-password-modal';
 import { UserModal } from './user-modal';
-import { UsersHeader } from './users-header';
 
 type UserWithPermissionProfile = Omit<User, 'password'> & {
   permissionProfile: PermissionProfile | null;
@@ -43,7 +43,6 @@ export function UserList({ users, currentUserId }: UserListProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [resettingUser, setResettingUser] = useState<UserWithPermissionProfile | null>(null);
   const router = useRouter();
@@ -83,16 +82,7 @@ export function UserList({ users, currentUserId }: UserListProps) {
   const initialColumns: ColumnDef<UserWithPermissionProfile>[] = [
     {
       accessorKey: 'name',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          Usuário
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      header: 'Usuário',
       cell: ({ row }) => {
         const user = row.original;
         const isSelf = user.id === currentUserId;
@@ -111,32 +101,15 @@ export function UserList({ users, currentUserId }: UserListProps) {
     },
     {
       accessorKey: 'email',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          E-mail
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      header: 'E-mail',
       cell: ({ row }) => (
         <span className="text-muted-foreground text-sm">{row.original.email}</span>
       ),
     },
     {
-      accessorKey: 'permissionProfile',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          Perfil de Permissão
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      id: 'permissionProfile',
+      accessorFn: (user) => user.permissionProfile?.name,
+      header: 'Perfil de Permissão',
       cell: ({ row }) => {
         const profile = row.original.permissionProfile;
         if (!profile) {
@@ -151,7 +124,8 @@ export function UserList({ users, currentUserId }: UserListProps) {
       },
     },
     {
-      accessorKey: 'isActive',
+      id: 'isActive',
+      accessorFn: (user) => (user.isActive ? 'Ativo' : 'Inativo'),
       header: 'Status',
       cell: ({ row }) => {
         const user = row.original;
@@ -180,16 +154,7 @@ export function UserList({ users, currentUserId }: UserListProps) {
     },
     {
       accessorKey: 'createdAt',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          Membro desde
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      header: 'Membro desde',
       cell: ({ row }) => (
         <span className="text-muted-foreground text-sm">
           {format(new Date(row.original.createdAt), "dd 'de' MMM, yyyy", { locale: ptBR })}
@@ -229,25 +194,24 @@ export function UserList({ users, currentUserId }: UserListProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <UsersHeader
-        canCreate={canCreate}
-        onCreate={() => setIsCreateOpen(true)}
-        searchParams={searchParams}
-        onSearch={setSearch}
-        paginationSlotRef={setPaginationSlot}
-      />
+      <ListPageHeader title="Usuários" description="Gerencie os acessos e permissões do sistema." />
 
       <DataTable
         columns={columns}
         data={filteredUsers}
         emptyMessage="Nenhum usuário encontrado."
-        getRowClassName={(user) =>
-          cn(
-            user.id === currentUserId && 'bg-primary/10 dark:bg-primary/5',
-            !user.isActive && 'text-muted-foreground opacity-70',
-          )
+        search={{ searchParams, onSearch: setSearch }}
+        getRowTone={(user) =>
+          !user.isActive ? 'muted' : user.id === currentUserId ? 'selected' : undefined
         }
-        paginationSlot={paginationSlot}
+        toolbarActions={
+          canCreate ? (
+            <Button type="button" onClick={() => setIsCreateOpen(true)}>
+              <Plus />
+              Novo Usuário
+            </Button>
+          ) : undefined
+        }
       />
 
       <UserModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />

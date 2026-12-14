@@ -13,7 +13,7 @@ import { formatCompetence, isSameCompetence } from '@/lib/utils/competence';
 import { showError, showSuccess } from '@/lib/utils/toast';
 import {
   getStaticTransactionSituation,
-  getTransactionRowSx,
+  getTransactionRowTone,
   getTransactionSituation,
   TRANSACTION_SITUATION_LEGEND,
 } from '@/lib/utils/transaction-status';
@@ -36,7 +36,9 @@ import {
   Clock,
   RepeatIcon,
 } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useServerTable } from '@/hooks/use-server-table';
+import { TRANSACTION_SORT } from '@/lib/constants/sortable-columns';
 import { useState, useSyncExternalStore, useOptimistic, useTransition } from 'react';
 import { DeleteConfirmModal } from './delete-confirm-modal';
 import type { TransactionTotals } from '@/lib/utils/transaction-totals';
@@ -63,7 +65,11 @@ interface TransactionsTableProps {
   totals: TransactionTotals;
   page: number;
   pageSize: number;
-  paginationSlot?: HTMLDivElement | null;
+  /** Busca, filtros, ações e exportação exibidos na barra da tabela. */
+  toolbar: Pick<
+    React.ComponentProps<typeof DataTable>,
+    'search' | 'filterPanel' | 'hasActiveFilters' | 'toolbarActions' | 'exportable' | 'onExport'
+  >;
 }
 
 function formatCurrency(value: number) {
@@ -149,10 +155,10 @@ export function TransactionsTable({
   totals,
   page,
   pageSize,
-  paginationSlot,
+  toolbar,
 }: TransactionsTableProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const table = useServerTable({ page, pageSize, totalCount, sortable: TRANSACTION_SORT });
   const [deletingTransaction, setDeletingTransaction] = useState<SerializedTransaction | null>(
     null,
   );
@@ -226,15 +232,10 @@ export function TransactionsTable({
     [TransactionStatus.OVERDUE]: { label: 'Atrasado', color: 'overdue' as const },
   };
 
-  const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set(key, value);
-    router.push(`${window.location.pathname}?${params.toString()}`);
-  };
-
   const initialColumns: ColumnDef<SerializedTransaction>[] = [
     {
       id: 'name',
+      accessorFn: (t) => t.description || t.category.name,
       header: 'Nome',
       cell: ({ row }) => {
         const t = row.original;
@@ -398,6 +399,7 @@ export function TransactionsTable({
     },
     {
       id: 'paidBy',
+      accessorFn: (t) => t.paidBy?.name || t.paidBy?.email,
       header: 'Pago por',
       cell: ({ row }) => {
         const paidBy = row.original.paidBy;
@@ -407,17 +409,12 @@ export function TransactionsTable({
     },
     {
       id: 'autoMove',
-      header: () => (
-        <Tooltip>
-          <TooltipTrigger className="cursor-default">Auto-mover</TooltipTrigger>
-          <TooltipContent>
-            <p>
-              Quando marcado, transações pendentes/atrasadas de meses anteriores são movidas
-              automaticamente para o mês vigente.
-            </p>
-          </TooltipContent>
-        </Tooltip>
-      ),
+      accessorFn: (t) => (t.autoMoveEnabled ? 'Sim' : 'Não'),
+      header: 'Auto-mover',
+      meta: {
+        description:
+          'Quando marcado, transações pendentes/atrasadas de meses anteriores são movidas automaticamente para o mês vigente.',
+      },
       cell: ({ row }) => {
         const t = row.original;
         return (
@@ -479,27 +476,16 @@ export function TransactionsTable({
         </ul>
       )}
       <DataTable
+        {...table}
+        {...toolbar}
         columns={columns}
         data={optimisticTransactions}
         emptyMessage="Nenhuma transação encontrada."
-        getRowSx={(transaction) =>
+        getRowTone={(transaction) =>
           transaction.id === deletingTransaction?.id
-            ? { bgcolor: 'rgba(var(--mui-palette-error-mainChannel) / 0.12)' }
-            : getTransactionRowSx(getRowSituation(transaction))
+            ? 'danger'
+            : getTransactionRowTone(getRowSituation(transaction))
         }
-        manualPagination={{
-          page,
-          pageSize,
-          totalCount,
-          onPageChange: (p) => updateParam('page', String(p)),
-          onPageSizeChange: (size) => {
-            const params = new URLSearchParams(searchParams);
-            params.set('pageSize', String(size));
-            params.set('page', '1');
-            router.push(`${window.location.pathname}?${params.toString()}`);
-          },
-        }}
-        paginationSlot={paginationSlot}
         footer={
           totalCount > 0 ? (
             <TransactionsTotals totals={totals} totalCount={totalCount} />

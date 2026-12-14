@@ -127,7 +127,12 @@ export function useUrlFilters({
     params.delete('page');
     const query = params.toString();
     const url = query ? `${pathname}?${query}` : pathname;
-    startPeriodTransition(() => (hadPage ? router.replace(url) : router.refresh()));
+    startPeriodTransition(() => {
+      if (hadPage) router.replace(url);
+      // Os filtros vão no cookie, não na URL: descarta o cache do router para não
+      // reaproveitar o resultado antigo (`staleTimes`).
+      router.refresh();
+    });
   };
 
   const applyFilters = (params: URLSearchParams) => {

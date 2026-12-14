@@ -28,14 +28,12 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
         date={value?.from}
         maxDate={value?.to}
         setDate={(from) => update({ from, to: value?.to })}
-        placeholder="dd/mm/aaaa"
       />
       <DatePicker
         label="Até"
         date={value?.to}
         minDate={value?.from}
         setDate={(to) => update({ from: value?.from, to })}
-        placeholder="dd/mm/aaaa"
       />
     </Box>
   );

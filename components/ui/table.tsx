@@ -87,7 +87,7 @@ export function TableHead({ className, children, ...props }: React.ComponentProp
       component="th"
       data-slot="table-head"
       className={className}
-      sx={{ height: 40, fontWeight: 500, color: 'text.primary', whiteSpace: 'nowrap', px: 1 }}
+      sx={{ height: 40, whiteSpace: 'nowrap', px: 1 }}
       {...(props as Rest)}
     >
       {children}

@@ -1,3 +1,6 @@
+import { CATEGORY_SORT } from '@/lib/constants/sortable-columns';
+import { listOrderBy, parseSort } from '@/lib/utils/sort';
+import type { Prisma } from '@prisma/client';
 import { getSession } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { TransactionType } from '@prisma/client';
@@ -45,6 +48,7 @@ export async function getCategories(): Promise<CategoryDTO[]> {
 
 export type GetCategoriesParams = {
   q?: string;
+  sort?: string;
   type?: string;
   color?: string;
   page?: number;
@@ -74,7 +78,10 @@ export async function getCategoriesPaginated(
     const [categories, totalCount] = await Promise.all([
       prisma.category.findMany({
         where,
-        orderBy: [{ type: 'asc' }, { name: 'asc' }],
+        orderBy: listOrderBy<Prisma.CategoryOrderByWithRelationInput>(
+          parseSort(params.sort, CATEGORY_SORT),
+          [{ type: 'asc' }, { name: 'asc' }],
+        ),
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

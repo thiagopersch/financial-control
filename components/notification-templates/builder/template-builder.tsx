@@ -1,5 +1,6 @@
 'use client';
 
+import { Field } from '@/components/ui/field-label-context';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
@@ -219,17 +220,13 @@ export function TemplateBuilder({ template }: TemplateBuilderProps) {
 
       {channel === NotificationChannel.EMAIL ? (
         <>
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-xs font-medium">Assunto do e-mail</Label>
-            <div className="flex max-w-xl gap-2">
-              <Input
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="Assunto do e-mail"
-              />
+          <Field>
+            <Label>Assunto do e-mail</Label>
+            <div className="flex max-w-xl items-center gap-2">
+              <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
               <VariablePicker onInsert={(key) => setSubject((prev) => `${prev}{{${key}}}`)} />
             </div>
-          </div>
+          </Field>
 
           {(type === 'PENDING_ITEMS_DIGEST' || type === 'EXPENSE_SUMMARY') && (
             <div className="bg-muted/40 flex flex-col gap-2 rounded-lg border p-3 text-sm sm:flex-row sm:items-center sm:justify-between">

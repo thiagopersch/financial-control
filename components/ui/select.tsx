@@ -1,14 +1,17 @@
 'use client';
 
 import Divider from '@mui/material/Divider';
-import InputBase from '@mui/material/InputBase';
+import FilledInput from '@mui/material/FilledInput';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
 import ListSubheader from '@mui/material/ListSubheader';
 import MenuItem from '@mui/material/MenuItem';
+import OutlinedInput from '@mui/material/OutlinedInput';
 import MuiSelect from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import { ChevronDownIcon } from 'lucide-react';
 import * as React from 'react';
-import { inputSx } from '@/components/ui/input';
+import { useFloatingField } from '@/components/ui/field-label-context';
 
 /**
  * Select do app sobre o MUI `Select`, mantendo a API composta de antes:
@@ -148,6 +151,8 @@ export const SelectTrigger = React.forwardRef<
   Omit<React.ComponentProps<'button'>, 'ref'> & { size?: 'sm' | 'default' }
 >(function SelectTrigger({ className, children, id, size, style, ...props }, ref) {
   const ctx = React.useContext(SelectContext);
+  const floating = useFloatingField();
+  const labelId = React.useId();
   if (!ctx) throw new Error('SelectTrigger must be used inside <Select>');
   const labels = new Map<string, React.ReactNode>();
   const items = toMenuItems(ctx.content, labels);
@@ -156,13 +161,19 @@ export const SelectTrigger = React.forwardRef<
   // Valor sem opção correspondente vira vazio (evita o aviso "out-of-range" do MUI).
   const value = labels.has(ctx.value) ? ctx.value : '';
 
-  return (
+  const variant = floating?.variant ?? 'outlined';
+  const Control = variant === 'filled' ? FilledInput : OutlinedInput;
+  // Sem valor e sem placeholder, o próprio label ocupa o campo.
+  const shrink = value !== '' || placeholder != null;
+
+  const select = (
     <MuiSelect
       ref={ref}
       data-slot="select-trigger"
       value={value}
       onChange={(event) => ctx.onValueChange(String(event.target.value))}
-      displayEmpty
+      displayEmpty={!floating || placeholder != null}
+      labelId={floating ? labelId : undefined}
       disabled={ctx.disabled}
       name={ctx.name}
       required={ctx.required}
@@ -170,9 +181,15 @@ export const SelectTrigger = React.forwardRef<
       open={ctx.open}
       onOpen={ctx.onOpenChange ? () => ctx.onOpenChange?.(true) : undefined}
       onClose={ctx.onOpenChange ? () => ctx.onOpenChange?.(false) : undefined}
-      className={className}
-      style={style}
-      input={<InputShell />}
+      className={floating ? undefined : className}
+      style={floating ? undefined : style}
+      input={
+        floating && variant === 'outlined' ? (
+          <OutlinedInput label={floating.label} notched={shrink} />
+        ) : (
+          <Control />
+        )
+      }
       IconComponent={(iconProps: { className?: string }) => (
         <ChevronDownIcon {...iconProps} style={{ width: 16, height: 16, right: 8, opacity: 0.6 }} />
       )}
@@ -195,8 +212,9 @@ export const SelectTrigger = React.forwardRef<
         slotProps: { paper: { sx: { maxHeight: 320 } }, list: { dense: true } },
       }}
       sx={{
+        width: '100%',
         minWidth: 0,
-        height: size === 'sm' ? 28 : 32,
+        ...(!floating && { height: size === 'sm' ? 32 : 36 }),
         '& .MuiSelect-select': {
           display: 'flex',
           alignItems: 'center',
@@ -211,20 +229,26 @@ export const SelectTrigger = React.forwardRef<
       {items}
     </MuiSelect>
   );
-});
 
-const InputShell = React.forwardRef<HTMLDivElement, Record<string, unknown>>(
-  function InputShell(props, ref) {
-    // InputBase com o visual dos demais campos (outlined do tema).
-    return (
-      <InputBase
-        ref={ref}
-        {...props}
-        sx={{ ...inputSx, px: 0, '& .MuiSelect-select': { px: 1.25 } }}
-      />
-    );
-  },
-);
+  if (!floating) return select;
+
+  return (
+    <FormControl
+      variant={variant}
+      fullWidth
+      error={invalid}
+      disabled={ctx.disabled}
+      className={className}
+      style={style}
+      data-floating-label=""
+    >
+      <InputLabel id={labelId} shrink={shrink} required={floating.required}>
+        {floating.label}
+      </InputLabel>
+      {select}
+    </FormControl>
+  );
+});
 
 /** Marcadores: renderizados pelo `SelectTrigger`, não diretamente. */
 export function SelectValue(_props: { placeholder?: React.ReactNode; className?: string }) {

@@ -61,6 +61,7 @@ export function GoalsPageClient({ initialGoals }: GoalsPageClientProps) {
     requestDelete: handleDeleteClick,
     confirmDelete: handleDeleteConfirm,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deleteGoal, {
     successMessage: 'Meta excluída com sucesso',
     errorMessage: 'Erro ao excluir meta',
@@ -163,6 +164,7 @@ export function GoalsPageClient({ initialGoals }: GoalsPageClientProps) {
   };
 
   const filteredGoals = goals.filter((goal) => {
+    if (isRemoved(goal.id)) return false;
     const matchesSearch = goal.name.toLowerCase().includes(search.trim().toLowerCase());
     const matchesStatus =
       statusFilter === 'all' ||

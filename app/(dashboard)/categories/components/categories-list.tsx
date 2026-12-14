@@ -1,5 +1,11 @@
 'use client';
 
+import { ListPageHeader } from '@/components/ui/list-page-header';
+import { useServerTable } from '@/hooks/use-server-table';
+import { useUrlFilters } from '@/hooks/use-url-filters';
+import { CATEGORY_SORT } from '@/lib/constants/sortable-columns';
+import { Plus } from 'lucide-react';
+import { CategoriesFilters } from './categories-filters';
 import { ActionsDataTable } from '@/components/ui/actions-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,12 +18,8 @@ import { hasPermission } from '@/lib/permissions/has-permission';
 import type { CategoryDTO } from '@/lib/queries/categories';
 import { TransactionType } from '@prisma/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowUpDown } from 'lucide-react';
 import { useSession } from 'next-auth/react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
 import { CategoriesForm } from './categories-form';
-import { CategoriesHeader } from './categories-header';
 
 interface CategoriesListProps {
   categories: CategoryDTO[];
@@ -36,11 +38,11 @@ export function CategoriesList({
   pageSize,
   colors,
 }: CategoriesListProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const { data: session } = useSession();
   const canModify = hasPermission(session?.user?.permissions, 'categories', 'UPDATE');
-  const [paginationSlot, setPaginationSlot] = useState<HTMLDivElement | null>(null);
+
+  const filters = useUrlFilters();
+  const table = useServerTable({ page, pageSize, totalCount, sortable: CATEGORY_SORT });
 
   const {
     selected: selectedCategory,
@@ -55,17 +57,12 @@ export function CategoriesList({
     requestDelete: handleDelete,
     confirmDelete,
     cancel: cancelDelete,
+    isRemoved,
   } = useDeleteConfirm(deleteCategory, {
     successMessage: 'Categoria excluída com sucesso',
     errorMessage: 'Erro ao excluir categoria',
     onSuccess: onRefresh,
   });
-
-  const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.set(key, value);
-    router.push(`${window.location.pathname}?${params.toString()}`);
-  };
 
   const initialColumns: ColumnDef<CategoryDTO>[] = [
     {
@@ -80,30 +77,12 @@ export function CategoriesList({
     },
     {
       accessorKey: 'name',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          Nome
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      header: 'Nome',
       cell: ({ row }) => <span className="font-semibold">{row.original.name}</span>,
     },
     {
       accessorKey: 'type',
-      header: ({ column }) => (
-        <Button
-          variant="ghost"
-          onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          className="h-8 p-0 font-semibold hover:bg-transparent"
-        >
-          Tipo
-          <ArrowUpDown className="ml-2 h-3 w-3" />
-        </Button>
-      ),
+      header: 'Tipo',
       cell: ({ row }) => {
         const type = row.original.type;
         return (
@@ -124,28 +103,33 @@ export function CategoriesList({
 
   return (
     <div className="flex flex-col gap-4">
-      <CategoriesHeader
-        onCreate={openCreate}
-        paginationSlotRef={setPaginationSlot}
-        colors={colors}
+      <ListPageHeader
+        title="Categorias"
+        description="Organize suas transações com categorias personalizadas."
       />
       <DataTable
+        {...table}
         columns={columns}
-        data={categories}
+        data={categories.filter((item) => !isRemoved(item.id))}
         emptyMessage="Nenhuma categoria criada."
-        paginationSlot={paginationSlot}
-        manualPagination={{
-          page,
-          pageSize,
-          totalCount,
-          onPageChange: (p) => updateParam('page', String(p)),
-          onPageSizeChange: (size) => {
-            const params = new URLSearchParams(searchParams);
-            params.set('pageSize', String(size));
-            params.set('page', '1');
-            router.push(`${window.location.pathname}?${params.toString()}`);
-          },
-        }}
+        search={{ searchParams: filters.searchParams, onSearch: filters.handleSearch }}
+        hasActiveFilters={filters.hasActiveFilters}
+        filterPanel={
+          <CategoriesFilters
+            searchParams={filters.searchParams}
+            applyFilters={filters.applyFilters}
+            handleClearFilters={filters.handleClearFilters}
+            colors={colors}
+          />
+        }
+        toolbarActions={
+          canModify ? (
+            <Button type="button" onClick={openCreate}>
+              <Plus />
+              Nova Categoria
+            </Button>
+          ) : undefined
+        }
       />
 
       <CategoriesForm

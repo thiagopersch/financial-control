@@ -4,9 +4,21 @@
     {
       "name": "next-dev",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "NEXTAUTH_URL=http://localhost:${PORT:-3001} npx next dev -p ${PORT:-3001}"],
+      "runtimeArgs": [
+        "-c",
+        "NEXTAUTH_URL=http://localhost:${PORT:-3001} npx next dev -p ${PORT:-3001}"
+      ],
       "port": 3001,
       "autoPort": true
+    },
+    {
+      "name": "bench-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "DB=$(sed -nE 's#^DATABASE_URL=\"?([^\"]*)\"?$#\\1#p' .env | sed 's#/financial_control?#/financial_bench?#'); case \"$DB\" in *financial_bench*) DATABASE_URL=\"$DB\" NEXTAUTH_URL=http://localhost:3001 exec npx next start -p 3001;; esac"
+      ],
+      "port": 3001
     }
   ]
 }
