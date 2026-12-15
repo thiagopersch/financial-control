@@ -1,5 +1,6 @@
 import { getSession } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
+import { compareDebtsByProgress } from '@/lib/utils/debt-progress';
 import {
   CalculationType,
   DebtStatus,
@@ -138,11 +139,7 @@ export async function getDebts(): Promise<DebtDTO[]> {
       },
     });
 
-    return debts
-      .map(mapDebt)
-      .sort(
-        (a, b) => (a.remainingInstallments ?? Infinity) - (b.remainingInstallments ?? Infinity),
-      );
+    return debts.map(mapDebt).sort(compareDebtsByProgress);
   } catch (error) {
     console.error('Error fetching debts:', error);
     return [];

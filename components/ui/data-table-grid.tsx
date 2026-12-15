@@ -254,12 +254,9 @@ export default function DataTableGrid<TData>({
         slotProps={{
           toolbar: { render: renderGridToolbar } as never,
           loadingOverlay: { variant: 'skeleton', noRowsVariant: 'skeleton' },
-          pagination: {
-            component: 'nav',
-            showFirstButton: true,
-            showLastButton: true,
-            'aria-label': 'Paginação',
-          },
+          pagination: { showFirstButton: true, showLastButton: true },
+          // Landmark de navegação, igual à paginação dos cards.
+          basePagination: { material: { component: 'nav', 'aria-label': 'Paginação' } } as never,
         }}
         pagination
         paginationMode={manual ? 'server' : 'client'}

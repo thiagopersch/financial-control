@@ -2,7 +2,7 @@ import { getSession } from '@/lib/auth/session';
 import prisma from '@/lib/prisma';
 import { TRANSACTION_SORT } from '@/lib/constants/sortable-columns';
 import { listOrderBy, parseSort } from '@/lib/utils/sort';
-import { planDefaultPage } from '@/lib/utils/transaction-page';
+import { planDefaultPage, planStatusPage } from '@/lib/utils/transaction-page';
 import { totalsFromGroups } from '@/lib/utils/transaction-totals';
 import { competenceRangeFromPeriodParams } from '@/lib/utils/competence';
 import { PAID_BY_NONE, parseMultiParam, toInFilter } from '@/lib/utils/filter-params';
@@ -128,7 +128,11 @@ const PAGE_INCLUDE = {
 
 /** Ordem dentro de cada trecho da ordem padrão (ver `compareTransactionsDefault`). */
 const DEFAULT_ORDER: Prisma.TransactionOrderByWithRelationInput[] = [
+  // `asc` no Postgres já deixa as transações sem fornecedor no fim.
+  { supplier: { name: 'asc' } },
   { amount: 'desc' },
+  // Ordem do enum em `desc`: atrasada antes de pendente.
+  { status: 'desc' },
   { dueDate: { sort: 'asc', nulls: 'last' } },
   { date: 'asc' },
   { competence: 'desc' },
@@ -195,36 +199,50 @@ export async function getTransactionsPage(
   const skip = (page - 1) * pageSize;
   const chosen = parseSort(sort, TRANSACTION_SORT);
 
-  const rows = chosen
-    ? await prisma.transaction.findMany({
-        where,
-        include: PAGE_INCLUDE,
-        orderBy: listOrderBy<Prisma.TransactionOrderByWithRelationInput>(chosen, {}, SORT_COLUMNS),
-        skip,
-        take: pageSize,
-      })
-    : // No máximo seis trechos (pago/não pago × tipo), quase sempre um ou dois.
-      (
-        await Promise.all(
-          planDefaultPage(groups, skip, pageSize).map((segment) =>
-            prisma.transaction.findMany({
-              where: {
-                AND: [
-                  where,
-                  {
-                    type: segment.type,
-                    status: segment.paid ? TransactionStatus.PAID : { not: TransactionStatus.PAID },
-                  },
-                ],
-              },
-              include: PAGE_INCLUDE,
-              orderBy: DEFAULT_ORDER,
-              skip: segment.skip,
-              take: segment.take,
-            }),
+  const findSegment = (filter: Prisma.TransactionWhereInput, skip: number, take: number) =>
+    prisma.transaction.findMany({
+      where: { AND: [where, filter] },
+      include: PAGE_INCLUDE,
+      orderBy: DEFAULT_ORDER,
+      skip,
+      take,
+    });
+
+  let rows;
+  if (chosen?.field === 'status') {
+    const segments = planStatusPage(groups, skip, pageSize, chosen.direction);
+    rows = (
+      await Promise.all(
+        segments.map((segment) =>
+          findSegment({ status: segment.status }, segment.skip, segment.take),
+        ),
+      )
+    ).flat();
+  } else if (chosen) {
+    rows = await prisma.transaction.findMany({
+      where,
+      include: PAGE_INCLUDE,
+      orderBy: listOrderBy<Prisma.TransactionOrderByWithRelationInput>(chosen, {}, SORT_COLUMNS),
+      skip,
+      take: pageSize,
+    });
+  } else {
+    // No máximo seis trechos (pago/não pago × tipo), quase sempre um ou dois.
+    rows = (
+      await Promise.all(
+        planDefaultPage(groups, skip, pageSize).map((segment) =>
+          findSegment(
+            {
+              type: segment.type,
+              status: segment.paid ? TransactionStatus.PAID : { not: TransactionStatus.PAID },
+            },
+            segment.skip,
+            segment.take,
           ),
-        )
-      ).flat();
+        ),
+      )
+    ).flat();
+  }
 
   return {
     transactions: rows.map((row) => ({ ...row, amount: Number(row.amount) })),

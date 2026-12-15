@@ -12,3 +12,11 @@ export function getDebtProgress({ initialValue, currentValue }: DebtValues) {
 
   return { paid, remaining, percentage };
 }
+
+/** Ordem da tela de dívidas: maior porcentagem paga primeiro, empate por nome. */
+export function compareDebtsByProgress<T extends DebtValues & { name: string }>(a: T, b: T) {
+  return (
+    getDebtProgress(b).percentage - getDebtProgress(a).percentage ||
+    a.name.localeCompare(b.name, 'pt-BR')
+  );
+}

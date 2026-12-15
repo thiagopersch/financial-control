@@ -109,7 +109,6 @@ function LoginForm() {
                   <FormLabel>E-mail</FormLabel>
                   <FormControl>
                     <Input
-                      id="email"
                       placeholder="jhondoe@email.com"
                       type="email"
                       disabled={isBusy}
@@ -128,7 +127,6 @@ function LoginForm() {
                   <FormLabel>Senha</FormLabel>
                   <FormControl>
                     <PasswordInput
-                      id="password"
                       placeholder="••••••••"
                       disabled={isLoading}
                       maxLength={32}
